@@ -753,6 +753,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get auto_collapse_thinking => '思考プロセスを自動で折りたたむ';
 
   @override
+  String get sources_heading => 'Sources';
+
+  @override
   String get tool_activity => 'Tool activity';
 
   @override

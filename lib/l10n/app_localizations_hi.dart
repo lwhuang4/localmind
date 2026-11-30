@@ -772,6 +772,9 @@ class AppLocalizationsHi extends AppLocalizations {
   String get auto_collapse_thinking => 'सोच को स्वचालित रूप से संक्षिप्त करें';
 
   @override
+  String get sources_heading => 'Sources';
+
+  @override
   String get tool_activity => 'Tool activity';
 
   @override

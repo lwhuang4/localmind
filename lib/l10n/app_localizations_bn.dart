@@ -772,6 +772,9 @@ class AppLocalizationsBn extends AppLocalizations {
       'চিন্তাভাবনা স্বয়ংক্রিয়ভাবে সংকুচিত করুন';
 
   @override
+  String get sources_heading => 'Sources';
+
+  @override
   String get tool_activity => 'Tool activity';
 
   @override

@@ -765,6 +765,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get auto_collapse_thinking => 'Denkprozess automatisch einklappen';
 
   @override
+  String get sources_heading => 'Sources';
+
+  @override
   String get tool_activity => 'Tool activity';
 
   @override

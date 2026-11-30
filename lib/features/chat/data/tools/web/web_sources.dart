@@ -1,3 +1,4 @@
+import '../../../utils/markdown_code_segments.dart';
 import '../tool_event.dart';
 import 'web_tool_provider.dart';
 
@@ -122,7 +123,41 @@ List<WebSource> parseWebContextSources(String context) {
   return (fetched: fetched, searched: searched);
 }
 
-final _citation = RegExp(r'\[(\d+)\](?!\()');
+/// `[3]` or `[1, 3]` in prose, not a link's `[text](`.
+final _citation = RegExp(r'\[(\d+(?:\s*,\s*\d+)*)\](?!\()');
+
+Iterable<int> _citedNumbers(String answer) sync* {
+  for (final match in _citation.allMatches(_prose(answer))) {
+    yield* match[1]!.split(',').map((n) => int.parse(n.trim()));
+  }
+}
+
+/// [text] without code blocks and inline code.
+String _prose(String text) => [
+  for (final segment in splitFencedCode(text))
+    if (!segment.isCode) segment.text.replaceAll(_inlineCode, ' '),
+].join('\n');
+
+final _inlineCode = RegExp(r'(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)');
+
+/// Applies [convert] to the prose of [text], leaving code untouched.
+String _mapProse(String text, String Function(String) convert) {
+  final out = StringBuffer();
+  for (final segment in splitFencedCode(text)) {
+    if (segment.isCode) {
+      out.write(segment.text);
+      continue;
+    }
+    var last = 0;
+    for (final match in _inlineCode.allMatches(segment.text)) {
+      out.write(convert(segment.text.substring(last, match.start)));
+      out.write(match[0]);
+      last = match.end;
+    }
+    out.write(convert(segment.text.substring(last)));
+  }
+  return out.toString();
+}
 
 /// Which sources the footer lists: pages that were read first, then the
 /// search results the answer cites; when it cites none, the top search
@@ -134,9 +169,7 @@ List<WebSource> selectFooterSources({
   int topResults = 3,
   int max = 8,
 }) {
-  final cited = {
-    for (final match in _citation.allMatches(answer)) int.parse(match[1]!),
-  };
+  final cited = _citedNumbers(answer).toSet();
   final citedSearch = [
     for (final source in searched)
       if (cited.contains(source.number)) source,
@@ -153,6 +186,67 @@ List<WebSource> selectFooterSources({
     add,
   );
   return picked;
+}
+
+/// [answer] with a Sources footer whose entries are numbered 1..k in order,
+/// and its `[n]` markers (the tools' numbers) rewritten to match. A source
+/// the answer cites is always listed; a marker that matches no source is
+/// removed. Null when there is nothing to add or the answer has its own
+/// sources list.
+String? buildSourcedAnswer({
+  required String answer,
+  required List<WebSource> fetched,
+  required List<WebSource> searched,
+}) {
+  if (answer.trim().isEmpty || hasOwnSourcesList(answer)) return null;
+  final picked = selectFooterSources(
+    answer: answer,
+    fetched: fetched,
+    searched: searched,
+  );
+  final known = <int, WebSource>{
+    for (final source in [...searched, ...fetched]) source.number: source,
+  };
+  final listed = {
+    for (final source in picked) WebSourceLedger._key(source.url),
+  };
+  for (final number in _citedNumbers(answer)) {
+    final source = known[number];
+    if (source != null && listed.add(WebSourceLedger._key(source.url))) {
+      picked.add(source);
+    }
+  }
+  if (picked.isEmpty) return null;
+
+  // Old number → new; numbers of the same page (fetched and searched under
+  // one ledger number, or aliases) share the entry.
+  final byUrl = {
+    for (var i = 0; i < picked.length; i++)
+      WebSourceLedger._key(picked[i].url): i + 1,
+  };
+  final renumber = <int, int>{
+    for (final entry in known.entries)
+      entry.key: ?byUrl[WebSourceLedger._key(entry.value.url)],
+  };
+  final body = _mapProse(
+    answer.trimRight(),
+    (prose) => prose.replaceAllMapped(_citation, (match) {
+      final numbers = <int>{
+        for (final n in match[1]!.split(',')) ?renumber[int.parse(n.trim())],
+      }.toList()..sort();
+      return numbers.map((n) => '[$n]').join();
+    }),
+  ).replaceAllMapped(RegExp(r'[ \t]+([.,;:!?])'), (m) => m[1]!);
+  final footer = sourcesFooter(body, [
+    for (var i = 0; i < picked.length; i++)
+      WebSource(
+        number: i + 1,
+        title: picked[i].title,
+        url: picked[i].url,
+        fetched: picked[i].fetched,
+      ),
+  ]);
+  return footer == null ? null : '$body\n\n$footer';
 }
 
 const sourcesHeading = '**Sources**';
@@ -189,6 +283,29 @@ final _footerLine = RegExp(
   r'^\*\*\[(\d+)\]\*\* \[[^\]\n]*\]\((https?://[^)\s]+)\)',
   multiLine: true,
 );
+
+final _footerEntry = RegExp(
+  r'^\*\*\[(\d+)\]\*\* \[([^\]\n]*)\]\((https?://[^)\s]+)\)(?: · (\S+))?\s*$',
+);
+
+/// [content] split into the answer and the entries of the Sources footer
+/// the app added, or null when it has none.
+({String body, List<WebSource> sources})? splitSourcesFooter(String content) {
+  final start = content.lastIndexOf('\n$sourcesHeading\n');
+  if (start < 0) return null;
+  final sources = <WebSource>[];
+  for (final line
+      in content.substring(start + sourcesHeading.length + 2).split('\n')) {
+    if (line.trim().isEmpty) continue;
+    final match = _footerEntry.firstMatch(line.trim());
+    if (match == null) return null;
+    sources.add(
+      WebSource(number: int.parse(match[1]!), title: match[2]!, url: match[3]!),
+    );
+  }
+  if (sources.isEmpty) return null;
+  return (body: content.substring(0, start).trimRight(), sources: sources);
+}
 
 /// `[n]` → link, read from the Sources footer in [content], so the numbers
 /// in the answer can open their page.

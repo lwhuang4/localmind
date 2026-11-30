@@ -44,6 +44,8 @@ final _turn = [
 ];
 
 void main() {
+  renumberingTests();
+
   test('read pages come first, then the search results the answer cites', () {
     final found = webSourcesFromEvents(_turn);
     final picked = selectFooterSources(
@@ -168,6 +170,17 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('source_tag_1')), findsWidgets);
+    // Each source is one row: number, title and domain together.
+    final row = tester.widget<RichText>(
+      find.descendant(
+        of: find.byKey(const ValueKey('source_row_1')),
+        matching: find.byType(RichText),
+      ),
+    );
+    expect(
+      row.text.toPlainText(),
+      '[1] Track your sleep with Apple Watch · support.apple.com',
+    );
     // The footer line shows its title, not just the domain.
     expect(
       find.textContaining(
@@ -180,5 +193,59 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('message_action_copy')));
     await tester.pump(const Duration(seconds: 3));
     expect(copied, content);
+  });
+}
+
+List<WebSource> _results(List<int> numbers) => [
+  for (final n in numbers)
+    WebSource(number: n, title: 'Page $n', url: 'https://site$n.test/p'),
+];
+
+void renumberingTests() {
+  test('cited ledger numbers become 1..k in footer order', () {
+    final out = buildSourcedAnswer(
+      answer: 'Turn it on in Settings [2]. Charge it first [4].',
+      fetched: const [],
+      searched: _results([1, 2, 3, 4, 5]),
+    )!;
+    expect(
+      out,
+      'Turn it on in Settings [1]. Charge it first [2].\n\n'
+      '**Sources**\n\n'
+      '**[1]** [Page 2](https://site2.test/p) · site2.test\n\n'
+      '**[2]** [Page 4](https://site4.test/p) · site4.test',
+    );
+  });
+
+  test('a cited source missing from the footer is added; unknown ones go', () {
+    final out = buildSourcedAnswer(
+      answer: 'Read it [1], see also [5] and [9]. Code `arr[5]` stays.',
+      fetched: [
+        WebSource(
+          number: 1,
+          title: 'Guide',
+          url: 'https://site1.test/p',
+          fetched: true,
+        ),
+      ],
+      searched: _results([1, 5]),
+    )!;
+    expect(
+      out.split('\n\n**Sources**').first,
+      'Read it [1], see also [2] and. Code `arr[5]` stays.',
+    );
+    expect(splitSourcesFooter(out)!.sources.map((s) => s.url), [
+      'https://site1.test/p',
+      'https://site5.test/p',
+    ]);
+  });
+
+  test('grouped citations are split and renumbered', () {
+    final out = buildSourcedAnswer(
+      answer: 'Both say so [2, 4].',
+      fetched: const [],
+      searched: _results([2, 4]),
+    )!;
+    expect(out, startsWith('Both say so [1][2].'));
   });
 }

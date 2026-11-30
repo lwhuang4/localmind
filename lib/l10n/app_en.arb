@@ -1026,6 +1026,8 @@
   "@auto_collapse_thinking": {
     "description": "Toggle for automatically collapsing reasoning bubbles after generation completes"
   },
+  "sources_heading": "Sources",
+  "@sources_heading": {"description": "Heading of the list of web pages a reply was based on"},
   "tool_activity": "Tool activity",
   "@tool_activity": {"description": "Settings: how tool calls (web search, fetch, MCP) show in replies"},
   "tool_activity_desc": "Compact shows one line per reply that opens to the details. Failed calls always show.",

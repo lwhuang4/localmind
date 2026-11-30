@@ -773,6 +773,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get auto_collapse_thinking => 'Restrânge automat raționamentul';
 
   @override
+  String get sources_heading => 'Sources';
+
+  @override
   String get tool_activity => 'Tool activity';
 
   @override

@@ -8,6 +8,7 @@ import 'package:localmind/features/chat/utils/markdown_html.dart';
 import 'package:localmind/features/chat/utils/markdown_latex.dart';
 import 'package:localmind/features/chat/utils/markdown_tables.dart';
 import 'package:localmind/features/chat/views/components/audio_player_widget.dart';
+import 'package:localmind/l10n/app_localizations.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'markdown_code_block.dart';
 import 'markdown_table.dart';
@@ -91,14 +92,20 @@ class ThemedGptMarkdown extends StatelessWidget {
       h6: style.copyWith(fontSize: 15, fontWeight: FontWeight.w600),
     );
 
-    final sources = footerSourceLinks(content);
+    // The Sources footer the app adds is drawn by [SourcesFooter], one even
+    // row per entry; gpt_markdown lays such lines out inconsistently.
+    final split = splitSourcesFooter(content);
+    final body = split?.body ?? content;
+    final sources = split == null
+        ? footerSourceLinks(content)
+        : {for (final source in split.sources) '${source.number}': source.url};
     final markdown = GptMarkdownTheme(
       gptThemeData: gptTheme,
       child: GptMarkdown(
         normalizeDollarLatex(
           normalizeMarkdownTables(
             convertHtml
-                ? normalizeInlineHtml(extractInlineToolCalls(content).text)
+                ? normalizeInlineHtml(extractInlineToolCalls(body).text)
                 : content,
           ),
         ),
@@ -149,7 +156,22 @@ class ThemedGptMarkdown extends StatelessWidget {
         },
       ),
     );
-    if (!onAccent) return markdown;
+    final withFooter = split == null
+        ? markdown
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              markdown,
+              SourcesFooter(
+                sources: split.sources,
+                style: style,
+                linkColor: gptTheme.linkColor,
+                onOpen: _openLink,
+              ),
+            ],
+          );
+    if (!onAccent) return withFooter;
     // gpt_markdown draws the quote bar in the theme's onSurfaceVariant.
     final theme = Theme.of(context);
     return Theme(
@@ -158,7 +180,7 @@ class ThemedGptMarkdown extends StatelessWidget {
           onSurfaceVariant: Colors.white70,
         ),
       ),
-      child: markdown,
+      child: withFooter,
     );
   }
 
@@ -196,6 +218,78 @@ class ThemedGptMarkdown extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The numbered Sources list under a web answer: each entry is one row,
+/// "[n] title · domain", that wraps as a paragraph and opens the page.
+class SourcesFooter extends StatelessWidget {
+  const SourcesFooter({
+    super.key,
+    required this.sources,
+    required this.style,
+    required this.linkColor,
+    required this.onOpen,
+  });
+
+  final List<WebSource> sources;
+  final TextStyle style;
+  final Color linkColor;
+  final Future<void> Function(String url) onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = (style.color ?? Colors.grey).withValues(alpha: 0.65);
+    final rowStyle = style.copyWith(
+      fontSize: (style.fontSize ?? 15) - 1,
+      height: 1.4,
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            AppLocalizations.of(context)?.sources_heading ?? 'Sources',
+            style: style.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 4),
+          for (final source in sources)
+            InkWell(
+              key: ValueKey('source_row_${source.number}'),
+              onTap: () => onOpen(source.url),
+              borderRadius: BorderRadius.circular(6),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Text.rich(
+                  TextSpan(
+                    style: rowStyle,
+                    children: [
+                      TextSpan(
+                        text: '[${source.number}] ',
+                        style: TextStyle(color: linkColor),
+                      ),
+                      TextSpan(
+                        text: source.title,
+                        style: TextStyle(
+                          color: linkColor,
+                          decoration: TextDecoration.underline,
+                          decorationColor: linkColor,
+                        ),
+                      ),
+                      TextSpan(
+                        text: ' · ${source.domain}',
+                        style: TextStyle(color: muted),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

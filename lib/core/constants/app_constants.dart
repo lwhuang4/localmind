@@ -6,8 +6,20 @@ class AppConstants {
 
   static const double defaultTemperature = 0.7;
   static const double defaultTopP = 0.9;
-  static const int defaultMaxTokens = 2048;
+  static const int defaultMaxTokens = 32768;
+
+  /// The default before 1.11.1 (fork): settings still holding it move to
+  /// [defaultMaxTokens] once.
+  static const int legacyDefaultMaxTokens = 2048;
+
+  /// Context size for on-device models (it sizes their KV cache) and for
+  /// servers the user gave an explicit length.
   static const int defaultContextLength = 4096;
+
+  /// Context assumed for a remote server that doesn't report its own
+  /// (OpenAI-compatible hosts such as AI Gate): drives history trimming and
+  /// the context-use ring.
+  static const int defaultRemoteContextLength = 32768;
 
   static const int connectionTimeoutMs = 5000;
   static const int receiveTimeoutMs = 60000;

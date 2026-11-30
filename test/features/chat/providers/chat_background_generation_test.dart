@@ -288,7 +288,7 @@ void main() {
       'Open the Sleep app and turn on Track Sleep [3].\n\n'
       '**Sources**\n\n'
       '**[1]** [Apple Sleep](https://support.apple.com/108906) · support.apple.com\n\n'
-      '**[4]** [Watch guide](https://support.apple.com/guide) · support.apple.com\n\n'
+      '**[2]** [Watch guide](https://support.apple.com/guide) · support.apple.com\n\n'
       '**[3]** [Review](https://example.com/sleep) · example.com',
     );
     // Stored with the message, so it survives a reload.

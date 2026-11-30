@@ -771,6 +771,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get auto_collapse_thinking => 'Düşünme Sürecini Otomatik Daralt';
 
   @override
+  String get sources_heading => 'Sources';
+
+  @override
   String get tool_activity => 'Tool activity';
 
   @override

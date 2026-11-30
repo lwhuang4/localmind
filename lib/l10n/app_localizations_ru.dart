@@ -771,6 +771,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get auto_collapse_thinking => 'Автосворачивание рассуждений';
 
   @override
+  String get sources_heading => 'Sources';
+
+  @override
   String get tool_activity => 'Tool activity';
 
   @override

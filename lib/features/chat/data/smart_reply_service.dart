@@ -257,52 +257,8 @@ class SmartReplyService {
     return cleaned;
   }
 
-  List<String> _parseSuggestions(String text) {
-    final cleaned = text.trim();
-
-    // 1. Try parsing as JSON array
-    try {
-      final startIdx = cleaned.indexOf('[');
-      final endIdx = cleaned.lastIndexOf(']');
-      if (startIdx != -1 && endIdx != -1 && endIdx > startIdx) {
-        final jsonStr = cleaned.substring(startIdx, endIdx + 1);
-        final decoded = jsonDecode(jsonStr);
-        if (decoded is List) {
-          return decoded
-              .map((e) => e.toString().trim())
-              .where((s) => s.isNotEmpty)
-              .toList();
-        }
-      }
-    } catch (_) {
-      // Ignore JSON parsing failures and fall back to line-by-line parsing
-    }
-
-    // 2. Fallback: Line-based parsing (numbered list, bullet points, etc.)
-    final suggestions = <String>[];
-    final lines = cleaned.split('\n');
-    for (var line in lines) {
-      line = line.trim();
-      if (line.isEmpty) continue;
-
-      // Remove numbered list prefixes like "1. ", "2)", etc.
-      // Also remove bullet points like "- ", "* "
-      line = line.replaceFirst(RegExp(r'^(\d+\.\s*|\d+\)\s*|[-*+]\s*)'), '');
-      line = line.trim();
-
-      // Strip surrounding quotes if present
-      if (line.startsWith('"') && line.endsWith('"')) {
-        line = line.substring(1, line.length - 1).trim();
-      } else if (line.startsWith("'") && line.endsWith("'")) {
-        line = line.substring(1, line.length - 1).trim();
-      }
-
-      if (line.isNotEmpty && line.length < 100) {
-        suggestions.add(line);
-      }
-    }
-    return suggestions.take(3).toList();
-  }
+  List<String> _parseSuggestions(String text) =>
+      parseSmartReplySuggestions(text);
 
   List<String> getFallbackReplies(String content) {
     final cleanContent = content.trim();
@@ -480,3 +436,61 @@ class SmartReplyService {
     _inFlightSuggestions.clear();
   }
 }
+
+final _codeFence = RegExp(r'```[a-zA-Z]*');
+final _jsonString = RegExp(r'"((?:[^"\\\n]|\\.)*)"');
+
+/// Up to three suggestions from a model's reply. Models answer with a JSON
+/// array, sometimes in a code fence, with text around it, or cut off before
+/// the closing `]`; every complete string in the array is kept. Anything
+/// that still looks like JSON or code is dropped rather than shown as a
+/// chip.
+List<String> parseSmartReplySuggestions(String text) {
+  final cleaned = text.replaceAll(_codeFence, '').trim();
+  final open = cleaned.indexOf('[');
+  if (open != -1) {
+    final close = cleaned.indexOf(']', open);
+    if (close != -1) {
+      try {
+        final decoded = jsonDecode(cleaned.substring(open, close + 1));
+        if (decoded is List) return _cleanSuggestions(decoded);
+      } catch (_) {}
+    }
+    // An array cut short: keep its complete strings.
+    final strings = <Object?>[];
+    for (final match in _jsonString.allMatches(cleaned.substring(open))) {
+      try {
+        strings.add(jsonDecode('"${match[1]}"'));
+      } catch (_) {}
+    }
+    if (strings.isNotEmpty) return _cleanSuggestions(strings);
+  }
+
+  // Fallback: a numbered or bulleted list, one suggestion per line.
+  final lines = <Object?>[];
+  for (var line in cleaned.split('\n')) {
+    line = line
+        .trim()
+        .replaceFirst(RegExp(r'^(\d+\.\s*|\d+\)\s*|[-*+]\s*)'), '')
+        .trim();
+    if (line.length > 1 &&
+        ((line.startsWith('"') && line.endsWith('"')) ||
+            (line.startsWith("'") && line.endsWith("'")))) {
+      line = line.substring(1, line.length - 1).trim();
+    }
+    lines.add(line);
+  }
+  return _cleanSuggestions(lines);
+}
+
+List<String> _cleanSuggestions(List<Object?> items) => items
+    .whereType<String>()
+    .map((s) => s.trim())
+    .where(
+      (s) =>
+          s.isNotEmpty &&
+          s.length < 100 &&
+          !s.contains(RegExp(r'[\[\]{}`]|":')),
+    )
+    .take(3)
+    .toList();

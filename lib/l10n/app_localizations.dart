@@ -1503,6 +1503,12 @@ abstract class AppLocalizations {
   /// **'Auto-collapse Thinking'**
   String get auto_collapse_thinking;
 
+  /// Heading of the list of web pages a reply was based on
+  ///
+  /// In en, this message translates to:
+  /// **'Sources'**
+  String get sources_heading;
+
   /// Settings: how tool calls (web search, fetch, MCP) show in replies
   ///
   /// In en, this message translates to:

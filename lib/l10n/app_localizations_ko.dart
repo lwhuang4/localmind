@@ -754,6 +754,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get auto_collapse_thinking => '자동 붕괴 사고';
 
   @override
+  String get sources_heading => 'Sources';
+
+  @override
   String get tool_activity => 'Tool activity';
 
   @override

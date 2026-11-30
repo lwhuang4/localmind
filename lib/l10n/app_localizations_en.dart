@@ -759,6 +759,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get auto_collapse_thinking => 'Auto-collapse Thinking';
 
   @override
+  String get sources_heading => 'Sources';
+
+  @override
   String get tool_activity => 'Tool activity';
 
   @override

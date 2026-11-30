@@ -1,9 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:localmind/core/constants/app_constants.dart';
 import 'package:localmind/core/providers/app_providers.dart';
 import 'package:localmind/features/conversations/providers/conversation_providers.dart'
     as conv;
 import 'package:localmind/features/personas/providers/personas_providers.dart';
 import 'package:localmind/features/personas/utils/persona_prompt_utils.dart';
+import 'package:localmind/features/servers/providers/server_providers.dart';
 import '../data/models/chat_parameters.dart';
 import 'chat_reasoning_providers.dart';
 import 'model_selection_providers.dart';
@@ -45,6 +47,11 @@ final chatParamsProvider = Provider<ChatParameters>((ref) {
     final loadedContext = ref.watch(activeModelContextLengthProvider).value;
     if (loadedContext != null && loadedContext > 0) {
       contextLength = loadedContext;
+    } else if (!(ref.watch(activeServerProvider)?.isOnDevice ?? true)) {
+      // A remote server that doesn't say: assume a modern context instead of
+      // the small on-device default, which trimmed tool turns and showed
+      // the context ring full.
+      contextLength = AppConstants.defaultRemoteContextLength;
     }
   }
 

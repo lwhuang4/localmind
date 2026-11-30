@@ -1719,8 +1719,9 @@ class ChatNotifier extends Notifier<ChatState> {
 
   /// [message] with a Sources footer when its turn read the web: built from
   /// the links the web tools (and the per-message search) actually returned,
-  /// so the sources show even when the model doesn't cite them. Skipped when
-  /// the model wrote its own sources list.
+  /// so the sources show even when the model doesn't cite them, numbered
+  /// 1..k with the answer's `[n]` rewritten to match. Skipped when the model
+  /// wrote its own sources list.
   Message _withSourcesFooter(Message message, GenerationSession session) {
     final events = <ToolEvent>[];
     final byId = {for (final m in state.allMessages) m.id: m};
@@ -1735,21 +1736,15 @@ class ChatNotifier extends Notifier<ChatState> {
     final fromContext = session.webContext == null
         ? const <WebSource>[]
         : parseWebContextSources(session.webContext!);
-    final footer = sourcesFooter(
-      message.content,
-      selectFooterSources(
-        answer: message.content,
-        fetched: [...fromTools.fetched, ...fromContext.where((s) => s.fetched)],
-        searched: [
-          ...fromTools.searched,
-          ...fromContext.where((s) => !s.fetched),
-        ],
-      ),
+    final sourced = buildSourcedAnswer(
+      answer: message.content,
+      fetched: [...fromTools.fetched, ...fromContext.where((s) => s.fetched)],
+      searched: [
+        ...fromTools.searched,
+        ...fromContext.where((s) => !s.fetched),
+      ],
     );
-    if (footer == null || message.content.trim().isEmpty) return message;
-    return message.copyWith(
-      content: '${message.content.trimRight()}\n\n$footer',
-    );
+    return sourced == null ? message : message.copyWith(content: sourced);
   }
 
   /// Runs the per-message web search. Never throws: a failure becomes a note

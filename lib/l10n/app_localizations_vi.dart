@@ -768,6 +768,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get auto_collapse_thinking => 'Tự động thu gọn suy luận';
 
   @override
+  String get sources_heading => 'Sources';
+
+  @override
   String get tool_activity => 'Tool activity';
 
   @override

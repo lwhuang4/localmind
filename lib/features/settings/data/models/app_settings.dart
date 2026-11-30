@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_edge_ai/flutter_edge_ai.dart';
 
+import '../../../../core/constants/app_constants.dart';
 import '../../../../core/models/enums.dart';
 import '../../../../features/chat/data/models/mcp_integration.dart';
 import '../../../../features/chat/utils/image_upload_utils.dart';
@@ -113,7 +114,7 @@ class AppSettings {
   AppSettings({
     this.temperature = 0.7,
     this.topP = 0.9,
-    this.maxTokens = 2048,
+    this.maxTokens = AppConstants.defaultMaxTokens,
     this.contextLength = 4096,
     this.contextLengthOverridden = false,
     this.themeMode = ThemeMode.dark,
@@ -336,6 +337,7 @@ class AppSettings {
       'temperature': temperature,
       'topP': topP,
       'maxTokens': maxTokens,
+      'defaultsVersion': _defaultsVersion,
       'contextLength': contextLength,
       'contextLengthOverridden': contextLengthOverridden,
       'themeMode': themeMode.index,
@@ -400,11 +402,25 @@ class AppSettings {
     };
   }
 
+  /// Bumped when a default changes; settings saved under an older version
+  /// that still hold the old default get the new one once.
+  static const _defaultsVersion = 2;
+
+  static int _migratedMaxTokens(Map<String, dynamic> map) {
+    final saved = (map['maxTokens'] as num?)?.toInt();
+    final version = (map['defaultsVersion'] as num?)?.toInt() ?? 1;
+    if (saved == null ||
+        (version < 2 && saved == AppConstants.legacyDefaultMaxTokens)) {
+      return AppConstants.defaultMaxTokens;
+    }
+    return saved;
+  }
+
   factory AppSettings.fromMap(Map<String, dynamic> map) {
     return AppSettings(
       temperature: map['temperature']?.toDouble() ?? 0.7,
       topP: map['topP']?.toDouble() ?? 0.9,
-      maxTokens: map['maxTokens']?.toInt() ?? 2048,
+      maxTokens: _migratedMaxTokens(map),
       contextLength: map['contextLength']?.toInt() ?? 4096,
       // Settings saved before this flag existed: only a non-default value
       // can be a deliberate choice, so 4096 migrates to server-default mode.

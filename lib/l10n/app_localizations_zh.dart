@@ -746,6 +746,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get auto_collapse_thinking => '自动折叠思考过程';
 
   @override
+  String get sources_heading => 'Sources';
+
+  @override
   String get tool_activity => 'Tool activity';
 
   @override
