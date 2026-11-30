@@ -63,6 +63,12 @@ class GenerationSession {
   /// [turnInstruction].
   String? webContext;
 
+  /// Tool follow-up requests already sent in this turn. Follow-ups offer
+  /// the tools again until [maxToolRounds], so a model can search and then
+  /// read a page.
+  int toolRounds = 0;
+  static const maxToolRounds = 5;
+
   bool get isOnDevice => server.isOnDevice;
 
   StreamSubscription<ChatResponse>? subscription;

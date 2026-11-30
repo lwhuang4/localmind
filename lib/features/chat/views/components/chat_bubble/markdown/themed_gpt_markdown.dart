@@ -1,6 +1,7 @@
 import 'package:hugeicons/hugeicons.dart';
 import 'package:flutter/material.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
+import 'package:localmind/features/chat/data/tools/inline_tool_calls.dart';
 import 'package:localmind/features/chat/utils/markdown_html.dart';
 import 'package:localmind/features/chat/utils/markdown_latex.dart';
 import 'package:localmind/features/chat/utils/markdown_tables.dart';
@@ -22,7 +23,8 @@ class ThemedGptMarkdown extends StatelessWidget {
   final bool isDark;
   final TextStyle style;
 
-  /// Rewrite HTML tags in [content] as markdown (see [normalizeInlineHtml]).
+  /// Rewrite HTML tags in [content] as markdown (see [normalizeInlineHtml])
+  /// and hide `<tool_call>` markup a model printed instead of calling a tool.
   final bool convertHtml;
 
   static const _lightLinkColor = Color(0xFF1D4ED8);
@@ -73,7 +75,9 @@ class ThemedGptMarkdown extends StatelessWidget {
       child: GptMarkdown(
         normalizeDollarLatex(
           normalizeMarkdownTables(
-            convertHtml ? normalizeInlineHtml(content) : content,
+            convertHtml
+                ? normalizeInlineHtml(extractInlineToolCalls(content).text)
+                : content,
           ),
         ),
         style: style,

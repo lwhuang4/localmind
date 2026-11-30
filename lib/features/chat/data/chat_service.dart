@@ -10,6 +10,7 @@ import 'models/message.dart';
 import 'models/chat_parameters.dart';
 import 'models/mcp_integration.dart';
 import 'tools/tool_definition.dart';
+import 'tools/inline_tool_calls.dart';
 import '../../../core/models/enums.dart';
 import '../../../core/logger/app_logger.dart';
 import '../../on_device/data/on_device_gemma_service.dart';
@@ -134,6 +135,43 @@ Stream<ChatResponse> _thinkPartResponses(List<ThinkTagPart> parts) =>
         ),
       ),
     );
+
+/// Answer parts with inline `<tool_call>` markup held back by [decoder].
+List<ThinkTagPart> _withoutInlineToolCalls(
+  List<ThinkTagPart> parts,
+  InlineToolCallDecoder decoder,
+) {
+  final out = <ThinkTagPart>[];
+  for (final part in parts) {
+    if (part.isReasoning) {
+      out.add(part);
+      continue;
+    }
+    final text = decoder.add(part.text);
+    if (text.isNotEmpty) out.add((text: text, isReasoning: false));
+  }
+  return out;
+}
+
+/// Structured tool calls from [adapter]; when there are none, the calls the
+/// model wrote inline in its answer (see [InlineToolCallDecoder]).
+Stream<ChatResponse> _toolCallResponses(
+  ToolTransportAdapter adapter,
+  InlineToolCallDecoder inline,
+) async* {
+  final rest = inline.flush();
+  if (rest.isNotEmpty) {
+    yield ChatResponse(type: ChatResponseType.message, content: rest);
+  }
+  var calls = adapter.takeCompletedCalls();
+  if (calls.isEmpty) calls = inline.calls;
+  for (final call in calls) {
+    yield ChatResponse(
+      type: ChatResponseType.toolCall,
+      toolCall: ToolCallData(tool: call.name, arguments: call.arguments),
+    );
+  }
+}
 
 class ToolCallData {
   final String tool;
@@ -691,6 +729,7 @@ class OpenAICompatibleChatService implements ChatService {
     _cancelToken = CancelToken();
     final toolAdapter = OpenAiToolAdapter();
     final contentDecoder = ThinkTagDecoder();
+    final inlineToolCalls = InlineToolCallDecoder();
     var hasNativeReasoning = false;
 
     final apiMessages = await Future.wait(
@@ -788,17 +827,14 @@ class OpenAICompatibleChatService implements ChatService {
               final data = line.substring(6);
               if (data == '[DONE]') {
                 _timeoutTimer?.cancel();
-                yield* _thinkPartResponses(contentDecoder.flush());
+                yield* _thinkPartResponses(
+                  _withoutInlineToolCalls(
+                    contentDecoder.flush(),
+                    inlineToolCalls,
+                  ),
+                );
                 Log.debug('OpenAICompatible: Received [DONE]');
-                for (final call in toolAdapter.takeCompletedCalls()) {
-                  yield ChatResponse(
-                    type: ChatResponseType.toolCall,
-                    toolCall: ToolCallData(
-                      tool: call.name,
-                      arguments: call.arguments,
-                    ),
-                  );
-                }
+                yield* _toolCallResponses(toolAdapter, inlineToolCalls);
                 yield const ChatResponse(type: ChatResponseType.done);
                 return;
               }
@@ -859,9 +895,12 @@ class OpenAICompatibleChatService implements ChatService {
                   hasNativeReasoning = hasNativeReasoning || hasReasoning;
                   if (hasContent) {
                     yield* _thinkPartResponses(
-                      contentDecoder.add(
-                        content,
-                        nativeThinking: hasNativeReasoning,
+                      _withoutInlineToolCalls(
+                        contentDecoder.add(
+                          content,
+                          nativeThinking: hasNativeReasoning,
+                        ),
+                        inlineToolCalls,
                       ),
                     );
                   }
@@ -882,16 +921,13 @@ class OpenAICompatibleChatService implements ChatService {
         _timeoutTimer?.cancel();
       }
 
-      yield* _thinkPartResponses(contentDecoder.flush());
+      yield* _thinkPartResponses(
+        _withoutInlineToolCalls(contentDecoder.flush(), inlineToolCalls),
+      );
 
       // Flush any tool calls accumulated without a [DONE] marker (e.g.
       // connection drop or server crash before sending [DONE]).
-      for (final call in toolAdapter.takeCompletedCalls()) {
-        yield ChatResponse(
-          type: ChatResponseType.toolCall,
-          toolCall: ToolCallData(tool: call.name, arguments: call.arguments),
-        );
-      }
+      yield* _toolCallResponses(toolAdapter, inlineToolCalls);
     } catch (e) {
       Log.error('OpenAICompatible connection error: $e');
       yield ChatResponse(

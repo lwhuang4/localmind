@@ -228,6 +228,42 @@ void main() {
             )
             .join();
 
+    test('turns Qwen <tool_call> markup in content into a tool call', () async {
+      // The reply LM Studio streamed for Qwen3.8 Flash Next when the
+      // request had no `tools`, cut into uneven chunks.
+      const reply =
+          'Let me search.\n<tool_call>\n<function=web.search>\n'
+          '<parameter=count>\n10\n</parameter>\n<parameter=query>\n'
+          'site:support.apple.com Apple Watch sleep tracking enable track sleep\n'
+          '</parameter>\n</function>\n</tool_call>';
+      final chunks = <String>[];
+      for (var i = 0; i < reply.length; i += 9) {
+        chunks.add(
+          delta(
+            'content',
+            reply.substring(i, i + 9 > reply.length ? reply.length : i + 9),
+          ),
+        );
+      }
+      final responses = await streamOpenAi([...chunks, 'data: [DONE]']);
+
+      final text = joined(responses, ChatResponseType.message);
+      expect(text.trim(), 'Let me search.');
+      expect(text, isNot(contains('<')));
+      final calls = responses
+          .where((r) => r.type == ChatResponseType.toolCall)
+          .map((r) => r.toolCall!)
+          .toList();
+      expect(calls, hasLength(1));
+      expect(calls.single.tool, 'web.search');
+      expect(calls.single.arguments, {
+        'count': 10,
+        'query':
+            'site:support.apple.com Apple Watch sleep tracking enable track sleep',
+      });
+      expect(responses.last.type, ChatResponseType.done);
+    });
+
     test('splits a leading <think> block in content into reasoning', () async {
       final responses = await streamOpenAi([
         delta('content', '<thi'),

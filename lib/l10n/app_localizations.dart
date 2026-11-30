@@ -1779,6 +1779,12 @@ abstract class AppLocalizations {
   /// **'Tool: {toolCallId}'**
   String tool_label(String toolCallId);
 
+  /// Tool result card: number of web search results
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 result} other{{count} results}}'**
+  String tool_results_count(int count);
+
   /// Unknown tool call fallback
   ///
   /// In en, this message translates to:

@@ -1209,6 +1209,11 @@
       }
     }
   },
+  "tool_results_count": "{count, plural, =1{1 result} other{{count} results}}",
+  "@tool_results_count": {
+    "description": "Tool result card: number of web search results",
+    "placeholders": {"count": {"type": "int"}}
+  },
   "tool_unknown": "Tool: Unknown",
   "@tool_unknown": {
     "description": "Unknown tool call fallback"

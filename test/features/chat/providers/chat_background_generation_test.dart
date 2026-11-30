@@ -16,6 +16,7 @@ import 'package:localmind/features/chat/providers/chat_mcp_providers.dart';
 import 'package:localmind/features/chat/providers/chat_notifier.dart';
 import 'package:localmind/features/chat/providers/chat_params_providers.dart';
 import 'package:localmind/features/chat/providers/chat_service_providers.dart';
+import 'package:localmind/features/chat/providers/generation_session.dart';
 import 'package:localmind/features/chat/providers/model_selection_providers.dart';
 
 import 'package:localmind/features/chat/providers/tooling_providers.dart';
@@ -178,6 +179,100 @@ void main() {
   }
 
   test(
+    'tool follow-ups offer the tools again so a model can chain calls',
+    () async {
+      Future<void> approveAll() async {
+        for (var i = 0; i < 5; i++) {
+          await _pump();
+          if (container.read(chatProvider).pendingToolApproval != null) {
+            notifier.approveTool(true);
+          }
+        }
+      }
+
+      void emitCall(Map<String, dynamic> args) {
+        chatService.controllers.last.add(
+          ChatResponse(
+            type: ChatResponseType.toolCall,
+            toolCall: ToolCallData(tool: 'lookup', arguments: args),
+          ),
+        );
+      }
+
+      await notifier.loadConversation(_conversationA);
+      mcpTools.enabled = true;
+      container.read(chatMcpConfigProvider.notifier).setEnabled(true);
+      await notifier.sendMessage('Look two things up, then read one.');
+      await _pump();
+
+      // Two calls to the same tool at once: both run.
+      emitCall({'q': 'a'});
+      emitCall({'q': 'b'});
+      await chatService.finish();
+      await approveAll();
+      expect(mcpTools.executed, ['lookup', 'lookup']);
+      expect(chatService.controllers, hasLength(2));
+      expect(chatService.offeredTools[1], isNotEmpty);
+
+      // The follow-up calls a tool again; it runs and the loop continues.
+      emitCall({'q': 'c'});
+      await chatService.finish();
+      await approveAll();
+      expect(mcpTools.executed, hasLength(3));
+      expect(chatService.controllers, hasLength(3));
+      expect(chatService.offeredTools[2], isNotEmpty);
+
+      chatService.emit('Done.');
+      await chatService.finish();
+      await _pump();
+      final state = container.read(chatProvider);
+      expect(state.isStreaming, isFalse);
+      expect(state.messages.last.content, 'Done.');
+    },
+  );
+
+  test('tool follow-ups stop offering tools after the round limit', () async {
+    await notifier.loadConversation(_conversationA);
+    mcpTools.enabled = true;
+    container.read(chatMcpConfigProvider.notifier).setEnabled(true);
+    await notifier.sendMessage('Keep looking.');
+    await _pump();
+
+    var round = 0;
+    while (chatService.offeredTools.last?.isNotEmpty ?? false) {
+      chatService.controllers.last.add(
+        ChatResponse(
+          type: ChatResponseType.toolCall,
+          toolCall: ToolCallData(tool: 'lookup', arguments: {'n': round++}),
+        ),
+      );
+      await chatService.finish();
+      for (var i = 0; i < 5; i++) {
+        await _pump();
+        if (container.read(chatProvider).pendingToolApproval != null) {
+          notifier.approveTool(true);
+        }
+      }
+      expect(round, lessThan(20));
+    }
+    expect(round, GenerationSession.maxToolRounds + 1);
+
+    // Without tools the model may still ask for one: the reply stops with a
+    // clear message instead of looping or showing markup.
+    chatService.controllers.last.add(
+      ChatResponse(
+        type: ChatResponseType.toolCall,
+        toolCall: ToolCallData(tool: 'lookup', arguments: const {}),
+      ),
+    );
+    await chatService.finish();
+    await _pump();
+    final last = container.read(chatProvider).messages.last;
+    expect(last.status, MessageStatus.error);
+    expect(last.errorMessage, contains('kept calling tools'));
+  });
+
+  test(
     'MCP with zero tools keeps normal chat history and flags an empty retry',
     () async {
       await notifier.loadConversation(_conversationA);
@@ -205,7 +300,7 @@ void main() {
   );
 
   test(
-    'retry executes an approved MCP tool and requests a text reply',
+    'retry executes an approved MCP tool and offers the tools again',
     () async {
       mcpTools.enabled = true;
       await notifier.loadConversation(_conversationA);
@@ -221,7 +316,7 @@ void main() {
       await _pump();
 
       expect(mcpTools.executed, ['lookup']);
-      expect(chatService.offeredTools.last, isEmpty);
+      expect(chatService.offeredTools.last?.single.name, 'lookup');
       expect(
         chatService.requests.last
             .singleWhere((message) => message.role == MessageRole.tool)

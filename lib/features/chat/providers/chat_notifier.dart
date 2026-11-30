@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
@@ -2460,15 +2461,25 @@ class ChatNotifier extends Notifier<ChatState> {
   ) async {
     try {
       // LM Studio can report the same call more than once, including a
-      // completed event with the output already attached.
-      final callsByName = {for (final call in calls) call.tool: call};
+      // completed event with the output already attached. Calls to the same
+      // tool with different arguments (two searches at once) are kept.
+      final uniqueCalls = <String, ToolCallData>{};
+      for (final call in calls) {
+        final key = '${call.tool}\u0000${jsonEncode(call.arguments)}';
+        final seen = uniqueCalls[key];
+        if (seen == null || (seen.output == null && call.output != null)) {
+          uniqueCalls[key] = call;
+        }
+      }
       final events = <ToolEvent>[];
       final clientCalls = <ParsedToolCall>[];
-      for (final call in callsByName.values) {
+      for (final call in uniqueCalls.values) {
         if (call.output == null) {
           clientCalls.add(
             ParsedToolCall(
-              id: call.tool,
+              id: clientCalls.isEmpty
+                  ? call.tool
+                  : '${call.tool}_${clientCalls.length + 1}',
               name: call.tool,
               arguments: call.arguments,
             ),
@@ -2676,7 +2687,7 @@ class ChatNotifier extends Notifier<ChatState> {
       origin.server,
       origin.chatService,
       countsAsPrompt: origin.countsAsPrompt && !origin.promptCounted,
-    );
+    )..toolRounds = origin.toolRounds + 1;
     await _runAssistantStream(
       session,
       continuationMessage,
@@ -2735,8 +2746,15 @@ class ChatNotifier extends Notifier<ChatState> {
       final activeIntegrations = mcpConfig.integrations
           .where((i) => i.enabled)
           .toList();
-      final toolsEnabled = mcpConfig.enabled && !isToolFollowup;
-      final integrations = toolsEnabled && activeIntegrations.isNotEmpty
+      // Follow-ups offer the tools again (up to a limit): without them the
+      // server can't parse a further call, and Qwen-style models then print
+      // `<tool_call>` markup as the answer.
+      final toolsEnabled =
+          mcpConfig.enabled &&
+          (!isToolFollowup ||
+              session.toolRounds <= GenerationSession.maxToolRounds);
+      final integrations =
+          toolsEnabled && !isToolFollowup && activeIntegrations.isNotEmpty
           ? activeIntegrations
           : null;
 
@@ -2917,6 +2935,10 @@ class ChatNotifier extends Notifier<ChatState> {
                       : MessageStatus.error,
                   errorMessage: completed
                       ? null
+                      : collectedToolCalls.isNotEmpty
+                      ? 'The model kept calling tools after '
+                            '${GenerationSession.maxToolRounds + 1} rounds, '
+                            'so the reply stopped. Try asking again.'
                       : 'The model returned an empty reply. Try regenerating the response.',
                   isProcessing: false,
                 ),

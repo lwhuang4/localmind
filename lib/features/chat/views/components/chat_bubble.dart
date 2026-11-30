@@ -46,6 +46,19 @@ class ChatBubble extends StatelessWidget {
     return RepaintBoundary(child: _buildBubble(context));
   }
 
+  /// The tool a `tool` message answers, from the assistant call it pairs
+  /// with by `tool_call_id`.
+  String? _toolName() {
+    final id = message.toolCallId;
+    if (id == null) return null;
+    for (final other in allMessages) {
+      for (final call in other.toolCalls ?? const []) {
+        if (call.id == id) return call.toolName;
+      }
+    }
+    return null;
+  }
+
   Widget _buildBubble(BuildContext context) {
     switch (message.role) {
       case MessageRole.user:
@@ -91,7 +104,7 @@ class ChatBubble extends StatelessWidget {
       case MessageRole.tool:
         return AnimatedBubble(
           alignment: AlignmentDirectional.centerStart,
-          child: ToolBubble(message: message),
+          child: ToolBubble(message: message, toolName: _toolName()),
         );
     }
   }

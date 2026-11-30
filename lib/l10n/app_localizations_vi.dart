@@ -913,6 +913,17 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String tool_results_count(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count results',
+      one: '1 result',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get tool_unknown => 'Công cụ: Không xác định';
 
   @override

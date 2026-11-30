@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:localmind/features/chat/utils/markdown_html.dart';
+import 'package:localmind/features/chat/utils/tool_result_format.dart';
 import 'package:localmind/features/chat/views/components/chat_bubble/markdown/themed_gpt_markdown.dart';
 
 void main() {
@@ -83,6 +84,52 @@ void main() {
         'News\n\nBig\nStory',
       );
     });
+  });
+
+  group('toolResultMarkdown', () {
+    test('turns web.search JSON into a list of links', () {
+      const json =
+          '[{"title": "Official Apple Support", "url": "https://support.apple.com/", '
+          '"snippet": "Learn more about popular features."}, '
+          '{"title": "Track [sleep]", "url": "https://support.apple.com/en-us/108906"}]';
+      expect(
+        toolResultMarkdown(json),
+        '1. **[Official Apple Support](https://support.apple.com/)**\n'
+        '   Learn more about popular features.\n'
+        '2. **[Track sleep](https://support.apple.com/en-us/108906)**',
+      );
+      expect(parseSearchResults(json), hasLength(2));
+    });
+
+    test('keeps other JSON and text', () {
+      expect(toolResultMarkdown('{"a": 1}'), '{"a": 1}');
+      expect(parseSearchResults('[1, 2]'), isNull);
+      expect(toolResultMarkdown('No results found.'), 'No results found.');
+    });
+  });
+
+  testWidgets('a reply that is only tool-call markup shows nothing raw', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: ThemedGptMarkdown(
+            content:
+                'Let me look.\n<tool_call>\n<function=web.search>\n'
+                '<parameter=query>\nsleep\n</parameter>\n</function>\n</tool_call>',
+            isDark: false,
+            style: TextStyle(),
+          ),
+        ),
+      ),
+    );
+    expect(find.textContaining('tool_call', findRichText: true), findsNothing);
+    expect(find.textContaining('function=', findRichText: true), findsNothing);
+    expect(
+      find.textContaining('Let me look.', findRichText: true),
+      findsWidgets,
+    );
   });
 
   testWidgets('assistant markdown shows no raw HTML tags', (tester) async {
