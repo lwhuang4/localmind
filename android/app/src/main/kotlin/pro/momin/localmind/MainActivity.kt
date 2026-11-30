@@ -7,10 +7,12 @@ import android.app.role.RoleManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
+import android.view.WindowInsets
 import android.provider.Settings
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -26,9 +28,36 @@ class MainActivity : AudioServiceActivity() {
     private var pendingAssistantInvocation = false
     private var pendingRoleRequest: MethodChannel.Result? = null
 
+    private val imeWatchdog = ImeInsetsWatchdog(
+        schedule = { delay, action -> window.decorView.postDelayed(action, delay) },
+        reapplyInsets = { window.decorView.requestApplyInsets() },
+    )
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         captureAssistantInvocation(intent)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val decor = window.decorView
+            decor.viewTreeObserver.addOnGlobalLayoutListener {
+                val insets = decor.rootWindowInsets ?: return@addOnGlobalLayoutListener
+                imeWatchdog.onImeVisibility(insets.isVisible(WindowInsets.Type.ime()))
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        imeWatchdog.reapplySoon()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) imeWatchdog.reapplySoon()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        imeWatchdog.reapplySoon()
     }
 
     override fun onDestroy() {
