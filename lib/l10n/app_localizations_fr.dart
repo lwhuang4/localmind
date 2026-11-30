@@ -3971,6 +3971,16 @@ class AppLocalizationsFr extends AppLocalizations {
       'Les modèles qui utilisent des outils peuvent aussi appeler web.search et web.fetch quand les outils sont activés dans une discussion. Vous approuvez chaque appel.';
 
   @override
+  String get web_tools_auto_approve => 'Don\'t ask before web tools';
+
+  @override
+  String get web_tools_auto_approve_desc =>
+      'Run web.search and web.fetch without asking each time. Other tools still ask.';
+
+  @override
+  String get tool_always_allow => 'Always allow';
+
+  @override
   String get attach_search_web => 'Rechercher sur le web';
 
   @override

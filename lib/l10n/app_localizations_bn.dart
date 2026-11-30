@@ -3977,6 +3977,16 @@ class AppLocalizationsBn extends AppLocalizations {
       'যেসব মডেল টুল ব্যবহার করে, চ্যাটে টুল চালু থাকলে তারা web.search ও web.fetch-ও কল করতে পারে। প্রতিটি কল আপনি অনুমোদন করেন।';
 
   @override
+  String get web_tools_auto_approve => 'Don\'t ask before web tools';
+
+  @override
+  String get web_tools_auto_approve_desc =>
+      'Run web.search and web.fetch without asking each time. Other tools still ask.';
+
+  @override
+  String get tool_always_allow => 'Always allow';
+
+  @override
   String get attach_search_web => 'ওয়েবে খুঁজুন';
 
   @override

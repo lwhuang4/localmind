@@ -120,6 +120,50 @@ void main() {
       );
     });
 
+    test('auto-approved calls skip the approval callback', () async {
+      var asked = 0;
+      final loop = ToolExecutionLoop(
+        adapter: FakeToolAdapter.singleToolCall('calc.add', {'a': 1, 'b': 2}),
+        registry: ToolRegistry(providers: [BuiltInToolProvider()]),
+        onRequestApproval: (call) async {
+          asked++;
+          return false;
+        },
+        autoApprove: (call) => call.name == 'calc.add',
+      );
+
+      final result = await loop.run(initialUserMessage: 'add');
+      expect(asked, 0);
+      expect(
+        result.events.any((e) => e.status == ToolEventStatus.requested),
+        false,
+      );
+      expect(
+        result.events.any((e) => e.status == ToolEventStatus.completed),
+        true,
+      );
+    });
+
+    test('calls the predicate does not cover still ask', () async {
+      var asked = 0;
+      final loop = ToolExecutionLoop(
+        adapter: FakeToolAdapter.singleToolCall('calc.add', {'a': 1, 'b': 2}),
+        registry: ToolRegistry(providers: [BuiltInToolProvider()]),
+        onRequestApproval: (call) async {
+          asked++;
+          return false;
+        },
+        autoApprove: (call) => call.name == 'web.fetch',
+      );
+
+      final result = await loop.run(initialUserMessage: 'add');
+      expect(asked, 1);
+      expect(
+        result.events.any((e) => e.status == ToolEventStatus.rejected),
+        true,
+      );
+    });
+
     test('rejects tool when approval callback returns false', () async {
       final loop = ToolExecutionLoop(
         adapter: FakeToolAdapter.singleToolCall('calc.add', {'a': 1, 'b': 2}),

@@ -103,6 +103,7 @@ class UserBubble extends StatelessWidget {
                   ThemedGptMarkdown(
                     content: message.content,
                     isDark: isDark,
+                    convertHtml: false,
                     style: TextStyle(
                       color: isDark
                           ? AppColors.darkPrimaryText

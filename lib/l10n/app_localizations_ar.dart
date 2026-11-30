@@ -3951,6 +3951,16 @@ class AppLocalizationsAr extends AppLocalizations {
       'يمكن للنماذج التي تستخدم الأدوات أيضًا استدعاء web.search و web.fetch عند تفعيل الأدوات في المحادثة. أنت توافق على كل استدعاء.';
 
   @override
+  String get web_tools_auto_approve => 'Don\'t ask before web tools';
+
+  @override
+  String get web_tools_auto_approve_desc =>
+      'Run web.search and web.fetch without asking each time. Other tools still ask.';
+
+  @override
+  String get tool_always_allow => 'Always allow';
+
+  @override
   String get attach_search_web => 'البحث على الويب';
 
   @override

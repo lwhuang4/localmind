@@ -17,7 +17,9 @@ import 'package:localmind/features/models/views/model_picker_sheet.dart';
 import 'package:localmind/features/personas/providers/personas_providers.dart';
 import 'package:localmind/features/servers/providers/server_providers.dart';
 import 'package:localmind/features/tts/views/components/tts_player_bar.dart';
+import 'package:localmind/core/providers/app_providers.dart';
 import '../data/export_service.dart';
+import '../data/tools/web/web_tool_provider.dart';
 import '../providers/chat_providers.dart';
 import 'components/chat_auto_scroll_controller.dart';
 import 'components/notification_permission_banner.dart';
@@ -207,8 +209,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
   ) {
     setState(() => _isApprovalDialogOpen = true);
     final l10n = AppLocalizations.of(context)!;
+    final isWebTool = WebToolProvider.isWebTool(approval.toolCall.name);
 
-    showShadDialog<bool>(
+    showShadDialog<_ToolApprovalChoice>(
       context: context,
       barrierDismissible: false,
       builder: (context) => ShadDialog.alert(
@@ -241,11 +244,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         actions: [
           ShadButton.outline(
             child: Text(l10n.reject),
-            onPressed: () => Navigator.of(context).pop(false),
+            onPressed: () =>
+                Navigator.of(context).pop(_ToolApprovalChoice.reject),
           ),
+          if (isWebTool)
+            ShadButton.secondary(
+              key: const ValueKey('tool_always_allow_button'),
+              child: Text(l10n.tool_always_allow),
+              onPressed: () =>
+                  Navigator.of(context).pop(_ToolApprovalChoice.alwaysAllow),
+            ),
           ShadButton(
             child: Text(l10n.approve),
-            onPressed: () => Navigator.of(context).pop(true),
+            onPressed: () =>
+                Navigator.of(context).pop(_ToolApprovalChoice.approve),
           ),
         ],
       ),
@@ -255,10 +267,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       // "Using 'ref' when a widget is about to or has been unmounted is unsafe".
       if (!mounted) return;
       setState(() => _isApprovalDialogOpen = false);
-      ref.read(chatProvider.notifier).approveTool(value ?? false);
+      if (value == _ToolApprovalChoice.alwaysAllow) {
+        ref.read(settingsProvider.notifier).setWebToolsAutoApprove(true);
+      }
+      ref
+          .read(chatProvider.notifier)
+          .approveTool(
+            value == _ToolApprovalChoice.approve ||
+                value == _ToolApprovalChoice.alwaysAllow,
+          );
     });
   }
 }
+
+enum _ToolApprovalChoice { reject, approve, alwaysAllow }
 
 class _ChatBody extends ConsumerWidget {
   const _ChatBody({

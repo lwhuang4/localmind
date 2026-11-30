@@ -139,7 +139,10 @@
     "onDeviceSplitModel",
     "onDevicePickGguf",
     "onDevicePickLitert",
-    "onDeviceUnknownSizeHidden"
+    "onDeviceUnknownSizeHidden",
+    "web_tools_auto_approve",
+    "web_tools_auto_approve_desc",
+    "tool_always_allow"
   ],
 
   "bn": [
@@ -286,7 +289,10 @@
     "onDeviceSplitModel",
     "onDevicePickGguf",
     "onDevicePickLitert",
-    "onDeviceUnknownSizeHidden"
+    "onDeviceUnknownSizeHidden",
+    "web_tools_auto_approve",
+    "web_tools_auto_approve_desc",
+    "tool_always_allow"
   ],
 
   "de": [
@@ -433,7 +439,10 @@
     "onDeviceSplitModel",
     "onDevicePickGguf",
     "onDevicePickLitert",
-    "onDeviceUnknownSizeHidden"
+    "onDeviceUnknownSizeHidden",
+    "web_tools_auto_approve",
+    "web_tools_auto_approve_desc",
+    "tool_always_allow"
   ],
 
   "es": [
@@ -580,7 +589,10 @@
     "onDeviceSplitModel",
     "onDevicePickGguf",
     "onDevicePickLitert",
-    "onDeviceUnknownSizeHidden"
+    "onDeviceUnknownSizeHidden",
+    "web_tools_auto_approve",
+    "web_tools_auto_approve_desc",
+    "tool_always_allow"
   ],
 
   "fr": [
@@ -727,7 +739,10 @@
     "onDeviceSplitModel",
     "onDevicePickGguf",
     "onDevicePickLitert",
-    "onDeviceUnknownSizeHidden"
+    "onDeviceUnknownSizeHidden",
+    "web_tools_auto_approve",
+    "web_tools_auto_approve_desc",
+    "tool_always_allow"
   ],
 
   "hi": [
@@ -874,7 +889,10 @@
     "onDeviceSplitModel",
     "onDevicePickGguf",
     "onDevicePickLitert",
-    "onDeviceUnknownSizeHidden"
+    "onDeviceUnknownSizeHidden",
+    "web_tools_auto_approve",
+    "web_tools_auto_approve_desc",
+    "tool_always_allow"
   ],
 
   "it": [
@@ -1021,7 +1039,10 @@
     "onDeviceSplitModel",
     "onDevicePickGguf",
     "onDevicePickLitert",
-    "onDeviceUnknownSizeHidden"
+    "onDeviceUnknownSizeHidden",
+    "web_tools_auto_approve",
+    "web_tools_auto_approve_desc",
+    "tool_always_allow"
   ],
 
   "ja": [
@@ -1168,7 +1189,10 @@
     "onDeviceSplitModel",
     "onDevicePickGguf",
     "onDevicePickLitert",
-    "onDeviceUnknownSizeHidden"
+    "onDeviceUnknownSizeHidden",
+    "web_tools_auto_approve",
+    "web_tools_auto_approve_desc",
+    "tool_always_allow"
   ],
 
   "ko": [
@@ -1301,7 +1325,16 @@
     "onDeviceSplitModel",
     "onDevicePickGguf",
     "onDevicePickLitert",
-    "onDeviceUnknownSizeHidden"
+    "onDeviceUnknownSizeHidden",
+    "web_tools_auto_approve",
+    "web_tools_auto_approve_desc",
+    "tool_always_allow"
+  ],
+
+  "pl": [
+    "web_tools_auto_approve",
+    "web_tools_auto_approve_desc",
+    "tool_always_allow"
   ],
 
   "pt": [
@@ -1434,7 +1467,16 @@
     "onDeviceSplitModel",
     "onDevicePickGguf",
     "onDevicePickLitert",
-    "onDeviceUnknownSizeHidden"
+    "onDeviceUnknownSizeHidden",
+    "web_tools_auto_approve",
+    "web_tools_auto_approve_desc",
+    "tool_always_allow"
+  ],
+
+  "ro": [
+    "web_tools_auto_approve",
+    "web_tools_auto_approve_desc",
+    "tool_always_allow"
   ],
 
   "ru": [
@@ -1581,7 +1623,10 @@
     "onDeviceSplitModel",
     "onDevicePickGguf",
     "onDevicePickLitert",
-    "onDeviceUnknownSizeHidden"
+    "onDeviceUnknownSizeHidden",
+    "web_tools_auto_approve",
+    "web_tools_auto_approve_desc",
+    "tool_always_allow"
   ],
 
   "tr": [
@@ -1728,7 +1773,16 @@
     "onDeviceSplitModel",
     "onDevicePickGguf",
     "onDevicePickLitert",
-    "onDeviceUnknownSizeHidden"
+    "onDeviceUnknownSizeHidden",
+    "web_tools_auto_approve",
+    "web_tools_auto_approve_desc",
+    "tool_always_allow"
+  ],
+
+  "vi": [
+    "web_tools_auto_approve",
+    "web_tools_auto_approve_desc",
+    "tool_always_allow"
   ],
 
   "zh": [
@@ -1875,7 +1929,10 @@
     "onDeviceSplitModel",
     "onDevicePickGguf",
     "onDevicePickLitert",
-    "onDeviceUnknownSizeHidden"
+    "onDeviceUnknownSizeHidden",
+    "web_tools_auto_approve",
+    "web_tools_auto_approve_desc",
+    "tool_always_allow"
   ],
 
   "zh_TW": [
@@ -2022,6 +2079,9 @@
     "onDeviceSplitModel",
     "onDevicePickGguf",
     "onDevicePickLitert",
-    "onDeviceUnknownSizeHidden"
+    "onDeviceUnknownSizeHidden",
+    "web_tools_auto_approve",
+    "web_tools_auto_approve_desc",
+    "tool_always_allow"
   ]
 }

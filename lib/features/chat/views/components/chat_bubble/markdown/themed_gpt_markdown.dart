@@ -1,6 +1,7 @@
 import 'package:hugeicons/hugeicons.dart';
 import 'package:flutter/material.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
+import 'package:localmind/features/chat/utils/markdown_html.dart';
 import 'package:localmind/features/chat/utils/markdown_latex.dart';
 import 'package:localmind/features/chat/utils/markdown_tables.dart';
 import 'package:localmind/features/chat/views/components/audio_player_widget.dart';
@@ -14,11 +15,15 @@ class ThemedGptMarkdown extends StatelessWidget {
     required this.content,
     required this.isDark,
     required this.style,
+    this.convertHtml = true,
   });
 
   final String content;
   final bool isDark;
   final TextStyle style;
+
+  /// Rewrite HTML tags in [content] as markdown (see [normalizeInlineHtml]).
+  final bool convertHtml;
 
   static const _lightLinkColor = Color(0xFF1D4ED8);
   static const _darkLinkColor = Color(0xFF7AB4FF);
@@ -66,7 +71,11 @@ class ThemedGptMarkdown extends StatelessWidget {
     return GptMarkdownTheme(
       gptThemeData: gptTheme,
       child: GptMarkdown(
-        normalizeDollarLatex(normalizeMarkdownTables(content)),
+        normalizeDollarLatex(
+          normalizeMarkdownTables(
+            convertHtml ? normalizeInlineHtml(content) : content,
+          ),
+        ),
         style: style,
         followLinkColor: true,
         imageBuilder: _buildImageOrAudio,

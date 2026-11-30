@@ -3997,6 +3997,16 @@ class AppLocalizationsPl extends AppLocalizations {
       'Modele obsługujące narzędzia mogą też wywoływać web.search i web.fetch, jeśli włączono narzędzia w czacie. Każde wywołanie wymaga Twojej zgody.';
 
   @override
+  String get web_tools_auto_approve => 'Don\'t ask before web tools';
+
+  @override
+  String get web_tools_auto_approve_desc =>
+      'Run web.search and web.fetch without asking each time. Other tools still ask.';
+
+  @override
+  String get tool_always_allow => 'Always allow';
+
+  @override
   String get attach_search_web => 'Szukaj w sieci';
 
   @override

@@ -3857,6 +3857,16 @@ class AppLocalizationsZh extends AppLocalizations {
       '支持工具的模型在对话开启工具时，也可以调用 web.search 和 web.fetch。每次调用都需要你批准。';
 
   @override
+  String get web_tools_auto_approve => 'Don\'t ask before web tools';
+
+  @override
+  String get web_tools_auto_approve_desc =>
+      'Run web.search and web.fetch without asking each time. Other tools still ask.';
+
+  @override
+  String get tool_always_allow => 'Always allow';
+
+  @override
   String get attach_search_web => '搜索网页';
 
   @override

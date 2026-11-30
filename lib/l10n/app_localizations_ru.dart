@@ -3981,6 +3981,16 @@ class AppLocalizationsRu extends AppLocalizations {
       'Модели с инструментами также могут вызывать web.search и web.fetch, когда в чате включены инструменты. Каждый вызов вы подтверждаете.';
 
   @override
+  String get web_tools_auto_approve => 'Don\'t ask before web tools';
+
+  @override
+  String get web_tools_auto_approve_desc =>
+      'Run web.search and web.fetch without asking each time. Other tools still ask.';
+
+  @override
+  String get tool_always_allow => 'Always allow';
+
+  @override
   String get attach_search_web => 'Искать в интернете';
 
   @override

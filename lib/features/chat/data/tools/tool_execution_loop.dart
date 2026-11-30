@@ -19,6 +19,7 @@ class ToolLoopResult {
 }
 
 typedef ToolApprovalCallback = Future<bool> Function(ParsedToolCall call);
+typedef ToolAutoApprovePredicate = bool Function(ParsedToolCall call);
 
 class ToolExecutionLoop {
   final ToolTransportAdapter adapter;
@@ -27,6 +28,9 @@ class ToolExecutionLoop {
   final Duration toolTimeout;
   final Duration approvalTimeout;
   final ToolApprovalCallback? onRequestApproval;
+
+  /// Calls this returns true for run without [onRequestApproval].
+  final ToolAutoApprovePredicate? autoApprove;
 
   String _sessionId = '';
   final List<ToolEvent> _events = [];
@@ -38,6 +42,7 @@ class ToolExecutionLoop {
     this.toolTimeout = const Duration(seconds: 30),
     this.approvalTimeout = const Duration(seconds: 60),
     this.onRequestApproval,
+    this.autoApprove,
   });
 
   String get sessionId => _sessionId;
@@ -77,7 +82,7 @@ class ToolExecutionLoop {
           toolDefinition?.providerType ?? ToolProviderType.builtIn;
       final providerRef = toolDefinition?.providerRef;
 
-      if (onRequestApproval != null) {
+      if (onRequestApproval != null && !(autoApprove?.call(call) ?? false)) {
         _events.add(
           ToolEvent(
             eventId: '$baseId.requested',

@@ -9,6 +9,7 @@ import 'package:localmind/features/chat/data/tools/web/web_search_client.dart';
 import 'package:localmind/features/chat/data/tools/web/web_search_service.dart';
 import 'package:localmind/features/chat/data/tools/web/web_tool_provider.dart';
 import 'package:localmind/features/chat/providers/web_search_next_provider.dart';
+import 'package:localmind/features/settings/data/models/app_settings.dart';
 
 /// Answers every request with one canned response and records the request.
 class _CannedAdapter implements HttpClientAdapter {
@@ -281,6 +282,19 @@ void main() {
         {'title': 'T', 'url': 'https://t.test', 'snippet': 'x'},
       ]);
     });
+  });
+
+  test('only web.search and web.fetch count as web tools', () {
+    expect(WebToolProvider.isWebTool('web.search'), isTrue);
+    expect(WebToolProvider.isWebTool('web.fetch'), isTrue);
+    expect(WebToolProvider.isWebTool('calendar.create_event'), isFalse);
+  });
+
+  test('web tool auto-approve is off by default and persists', () {
+    expect(AppSettings().webToolsAutoApprove, isFalse);
+    expect(AppSettings.fromMap(const {}).webToolsAutoApprove, isFalse);
+    final on = AppSettings(webToolsAutoApprove: true);
+    expect(AppSettings.fromJson(on.toJson()).webToolsAutoApprove, isTrue);
   });
 
   test('search-the-web switch is used once', () {

@@ -35,6 +35,7 @@ import '../data/title_generation_service.dart';
 import '../data/tools/tool_definition.dart';
 import '../data/tools/tool_event.dart';
 import '../data/tools/tool_execution_loop.dart';
+import '../data/tools/web/web_tool_provider.dart';
 import '../data/tools/adapters/tool_transport_adapter.dart' show ParsedToolCall;
 import '../utils/attachment_helpers.dart';
 import '../utils/image_readout_messages.dart';
@@ -2491,6 +2492,9 @@ class ChatNotifier extends Notifier<ChatState> {
         final loop = ToolExecutionLoop(
           adapter: createAdapterForServerType(session.server.type),
           registry: ref.read(toolRegistryProvider),
+          autoApprove: (call) =>
+              WebToolProvider.isWebTool(call.name) &&
+              ref.read(settingsProvider).webToolsAutoApprove,
           onRequestApproval: (call) async {
             if (!ref.mounted || session.cancelled) return false;
             final approval = PendingToolApproval(

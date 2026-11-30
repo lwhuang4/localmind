@@ -3871,6 +3871,16 @@ class AppLocalizationsKo extends AppLocalizations {
       '도구를 쓰는 모델은 채팅에서 도구가 켜져 있으면 web.search와 web.fetch도 호출할 수 있습니다. 호출마다 직접 승인합니다.';
 
   @override
+  String get web_tools_auto_approve => 'Don\'t ask before web tools';
+
+  @override
+  String get web_tools_auto_approve_desc =>
+      'Run web.search and web.fetch without asking each time. Other tools still ask.';
+
+  @override
+  String get tool_always_allow => 'Always allow';
+
+  @override
   String get attach_search_web => '웹 검색';
 
   @override

@@ -3987,6 +3987,16 @@ class AppLocalizationsTr extends AppLocalizations {
       'Araç kullanan modeller, sohbette araçlar açıkken web.search ve web.fetch\'i de çağırabilir. Her çağrıyı siz onaylarsınız.';
 
   @override
+  String get web_tools_auto_approve => 'Don\'t ask before web tools';
+
+  @override
+  String get web_tools_auto_approve_desc =>
+      'Run web.search and web.fetch without asking each time. Other tools still ask.';
+
+  @override
+  String get tool_always_allow => 'Always allow';
+
+  @override
   String get attach_search_web => 'Web\'de ara';
 
   @override

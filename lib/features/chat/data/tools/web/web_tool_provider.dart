@@ -15,6 +15,8 @@ class WebToolProvider implements ToolProvider {
   static const searchTool = 'web.search';
   static const fetchTool = 'web.fetch';
 
+  static bool isWebTool(String name) => name == searchTool || name == fetchTool;
+
   @override
   Future<List<ToolDefinition>> listTools() async {
     if (!enabled || !await service.isConfigured()) return const [];

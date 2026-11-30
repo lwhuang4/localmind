@@ -7269,6 +7269,24 @@ abstract class AppLocalizations {
   /// **'Models that use tools can also call web.search and web.fetch when tools are on for a chat. You approve each call.'**
   String get web_search_tools_note;
 
+  /// Web search UI: switch that runs web.search and web.fetch without the approval prompt
+  ///
+  /// In en, this message translates to:
+  /// **'Don\'t ask before web tools'**
+  String get web_tools_auto_approve;
+
+  /// Web search UI: description under the web tools auto-approve switch
+  ///
+  /// In en, this message translates to:
+  /// **'Run web.search and web.fetch without asking each time. Other tools still ask.'**
+  String get web_tools_auto_approve_desc;
+
+  /// Tool approval dialog: approve and stop asking for this kind of tool
+  ///
+  /// In en, this message translates to:
+  /// **'Always allow'**
+  String get tool_always_allow;
+
   /// Web search UI: attach_search_web
   ///
   /// In en, this message translates to:

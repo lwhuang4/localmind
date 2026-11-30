@@ -69,6 +69,10 @@ class AppSettings {
   /// A `WebSearchProviderKind` name.
   final String webSearchProvider;
   final String webSearchSearxngUrl;
+
+  /// Run `web.search` / `web.fetch` without asking first. Off by default;
+  /// other tools still ask.
+  final bool webToolsAutoApprove;
   final ImageCompressionLevel imageCompressionLevel;
   final bool smartRepliesUsePersona;
   final bool keepPersonaOnNewChat;
@@ -143,6 +147,7 @@ class AppSettings {
     this.webSearchEnabled = false,
     this.webSearchProvider = 'searxng',
     this.webSearchSearxngUrl = '',
+    this.webToolsAutoApprove = false,
     this.imageCompressionLevel = ImageCompressionLevel.medium,
     this.smartRepliesUsePersona = false,
     this.keepPersonaOnNewChat = false,
@@ -205,6 +210,7 @@ class AppSettings {
     bool? webSearchEnabled,
     String? webSearchProvider,
     String? webSearchSearxngUrl,
+    bool? webToolsAutoApprove,
     ImageCompressionLevel? imageCompressionLevel,
     bool? smartRepliesUsePersona,
     bool? keepPersonaOnNewChat,
@@ -286,6 +292,7 @@ class AppSettings {
       webSearchEnabled: webSearchEnabled ?? this.webSearchEnabled,
       webSearchProvider: webSearchProvider ?? this.webSearchProvider,
       webSearchSearxngUrl: webSearchSearxngUrl ?? this.webSearchSearxngUrl,
+      webToolsAutoApprove: webToolsAutoApprove ?? this.webToolsAutoApprove,
       imageCompressionLevel:
           imageCompressionLevel ?? this.imageCompressionLevel,
       smartRepliesUsePersona:
@@ -356,6 +363,7 @@ class AppSettings {
       'webSearchEnabled': webSearchEnabled,
       'webSearchProvider': webSearchProvider,
       'webSearchSearxngUrl': webSearchSearxngUrl,
+      'webToolsAutoApprove': webToolsAutoApprove,
       'imageCompressionLevel': imageCompressionLevel.name,
       'smartRepliesUsePersona': smartRepliesUsePersona,
       'keepPersonaOnNewChat': keepPersonaOnNewChat,
@@ -426,6 +434,7 @@ class AppSettings {
       webSearchEnabled: map['webSearchEnabled'] as bool? ?? false,
       webSearchProvider: map['webSearchProvider'] as String? ?? 'searxng',
       webSearchSearxngUrl: map['webSearchSearxngUrl'] as String? ?? '',
+      webToolsAutoApprove: map['webToolsAutoApprove'] as bool? ?? false,
       imageCompressionLevel: _parseImageCompressionLevel(
         map['imageCompressionLevel'],
       ),

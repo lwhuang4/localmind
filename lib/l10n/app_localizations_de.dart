@@ -3967,6 +3967,16 @@ class AppLocalizationsDe extends AppLocalizations {
       'Modelle mit Werkzeugen können auch web.search und web.fetch aufrufen, wenn Werkzeuge im Chat aktiv sind. Du bestätigst jeden Aufruf.';
 
   @override
+  String get web_tools_auto_approve => 'Don\'t ask before web tools';
+
+  @override
+  String get web_tools_auto_approve_desc =>
+      'Run web.search and web.fetch without asking each time. Other tools still ask.';
+
+  @override
+  String get tool_always_allow => 'Always allow';
+
+  @override
   String get attach_search_web => 'Im Web suchen';
 
   @override

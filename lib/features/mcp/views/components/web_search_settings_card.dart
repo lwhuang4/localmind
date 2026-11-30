@@ -294,6 +294,27 @@ class _WebSearchSettingsCardState extends ConsumerState<WebSearchSettingsCard> {
             ],
             const SizedBox(height: 10),
             Text(l10n.web_search_tools_note, style: muted),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    l10n.web_tools_auto_approve,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                Switch.adaptive(
+                  key: const ValueKey('web_tools_auto_approve_switch'),
+                  value: settings.webToolsAutoApprove,
+                  onChanged: ref
+                      .read(settingsProvider.notifier)
+                      .setWebToolsAutoApprove,
+                ),
+              ],
+            ),
+            Text(l10n.web_tools_auto_approve_desc, style: muted),
           ],
         ],
       ),

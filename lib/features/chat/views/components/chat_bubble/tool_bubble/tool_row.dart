@@ -4,6 +4,7 @@ import 'package:localmind/core/theme/colors.dart';
 import 'package:localmind/features/chat/data/tools/tool_event.dart';
 import 'package:localmind/features/chat/data/tools/tool_definition.dart';
 import 'package:localmind/features/chat/data/models/grouped_tool_call.dart';
+import 'package:localmind/features/chat/utils/markdown_html.dart';
 import 'package:localmind/l10n/app_localizations.dart';
 import 'tool_inline_badge.dart';
 
@@ -267,7 +268,7 @@ class _ToolRowWidgetState extends State<ToolRowWidget> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        call.result!,
+                        readableToolOutput(call.result!),
                         style: TextStyle(
                           fontSize: 10.5,
                           color: isDark

@@ -3976,6 +3976,16 @@ class AppLocalizationsVi extends AppLocalizations {
       'Các mô hình hỗ trợ công cụ cũng có thể gọi web.search và web.fetch khi bật công cụ trong cuộc trò chuyện. Bạn phê duyệt từng lần gọi.';
 
   @override
+  String get web_tools_auto_approve => 'Don\'t ask before web tools';
+
+  @override
+  String get web_tools_auto_approve_desc =>
+      'Run web.search and web.fetch without asking each time. Other tools still ask.';
+
+  @override
+  String get tool_always_allow => 'Always allow';
+
+  @override
   String get attach_search_web => 'Tìm trên web';
 
   @override
