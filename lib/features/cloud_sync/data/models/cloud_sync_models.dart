@@ -248,6 +248,16 @@ class CloudSyncSnapshot {
     'keepPersonaOnNewChat',
     'roleSwapButtonEnabled',
     'showSystemMessagesInChat',
+    // Written by DataBackupService.exportCloudSync; a key missing here made
+    // every snapshot carrying it fail validation.
+    'readImagesOnDevice',
+    'webSearchEnabled',
+    'webSearchProvider',
+    'webSearchSearxngUrl',
+    'webToolsAutoApprove',
+    'alwaysAllowedTools',
+    'hideThinking',
+    'toolActivity',
     // Accept snapshots from builds that synchronized this local preference.
     // The merge service removes it before writing or applying the snapshot.
     'showPromptProcessingIndicator',
