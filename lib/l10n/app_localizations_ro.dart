@@ -4122,6 +4122,11 @@ class AppLocalizationsRo extends AppLocalizations {
       'This tool can change data or send things on your behalf.';
 
   @override
+  String assistant_choose_hint(String app) {
+    return 'Android opens its Digital assistant app page: tap Digital assistant app and choose $app.';
+  }
+
+  @override
   String get tool_approvals => 'Tool approvals';
 
   @override

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:localmind/core/providers/app_providers.dart';
 import 'package:localmind/core/providers/storage_providers.dart';
+import 'package:localmind/core/services/android_assistant_service.dart';
 import 'package:localmind/core/theme/app_theme.dart';
 import 'package:localmind/features/personas/data/models/persona.dart';
 import 'package:localmind/features/personas/providers/personas_providers.dart';
@@ -24,7 +26,10 @@ class _NoPersonas extends PersonasNotifier {
   Future<List<Persona>> build() async => const [];
 }
 
-Future<ProviderContainer> _pump(WidgetTester tester) async {
+Future<ProviderContainer> _pump(
+  WidgetTester tester, {
+  List<Override> overrides = const [],
+}) async {
   // The test font draws every glyph a full em wide; give rows room.
   tester.view.physicalSize = const Size(700, 1000);
   tester.view.devicePixelRatio = 1;
@@ -46,6 +51,7 @@ Future<ProviderContainer> _pump(WidgetTester tester) async {
       ),
       serversProvider.overrideWith(_NoServers.new),
       personasNotifierProvider.overrideWith(_NoPersonas.new),
+      ...overrides,
     ],
   );
   addTearDown(container.dispose);
@@ -69,7 +75,81 @@ Future<ProviderContainer> _pump(WidgetTester tester) async {
   return container;
 }
 
+class _FakeAssistant extends AndroidAssistantService {
+  _FakeAssistant() : super(supportedPlatform: true);
+
+  AndroidAssistantStatus status = AndroidAssistantStatus.available;
+  int requests = 0;
+
+  @override
+  Future<AndroidAssistantStatus> getStatus() async => status;
+
+  @override
+  Future<bool> requestRole() async {
+    requests++;
+    return false;
+  }
+
+  @override
+  Future<void> openSettings() async {}
+}
+
 void main() {
+  testWidgets('Set as default opens Android\'s page with a hint; status '
+      'refreshes on return', (tester) async {
+    final assistant = _FakeAssistant();
+    await _pump(
+      tester,
+      overrides: [androidAssistantServiceProvider.overrideWithValue(assistant)],
+    );
+    final button = find.text('Set as default assistant');
+    await tester.scrollUntilVisible(
+      button,
+      300,
+      scrollable: find
+          .descendant(
+            of: find.byType(CustomScrollView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.pump();
+    expect(find.text('Not active'), findsOneWidget);
+    expect(find.byKey(const ValueKey('assistant_choose_hint')), findsOneWidget);
+
+    await tester.tap(button);
+    await tester.pump();
+    expect(assistant.requests, 1);
+    expect(
+      find.textContaining('choose LocalMind', findRichText: true),
+      findsWidgets,
+    );
+
+    // The user picks it in Android settings and comes back.
+    assistant.status = AndroidAssistantStatus.active;
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Active'), findsOneWidget);
+    expect(find.byKey(const ValueKey('assistant_choose_hint')), findsNothing);
+  });
+
+  testWidgets('scrolled settings stay below the status bar', (tester) async {
+    tester.view.padding = const FakeViewPadding(top: 40);
+    addTearDown(tester.view.resetPadding);
+    await _pump(tester);
+    expect(tester.getTopLeft(find.byType(CustomScrollView)).dy, 40);
+  });
+
   testWidgets('search keeps matching rows and hides the rest', (tester) async {
     await _pump(tester);
     expect(find.text('Haptic Feedback'), findsOneWidget);

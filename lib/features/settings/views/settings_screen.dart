@@ -62,11 +62,12 @@ class _SettingsViewsState extends ConsumerState<SettingsViews> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final target = _sectionKeys[section]?.currentContext?.findRenderObject();
       if (target == null || !_scroll.hasClients) return;
-      // Land the section's heading just below the status bar, not under it.
+      // The list starts below the status bar (SafeArea), so a small gap
+      // above the heading is enough.
       final reveal = RenderAbstractViewport.of(
         target,
       ).getOffsetToReveal(target, 0).offset;
-      final inset = MediaQuery.paddingOf(context).top + 8;
+      const inset = 8.0;
       _scroll.animateTo(
         (reveal - inset).clamp(0, _scroll.position.maxScrollExtent),
         duration: const Duration(milliseconds: 320),
@@ -443,45 +444,52 @@ class _SettingsViewsState extends ConsumerState<SettingsViews> {
 
     return _SettingsQuery(
       query: _search.text,
-      child: CustomScrollView(
-        controller: _scroll,
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        slivers: [
-          SliverToBoxAdapter(
-            child: _SettingsHeader(
-              controller: _search,
-              onQueryChanged: (_) => setState(() {}),
-              sections: [
-                for (final section in _SettingsSection.values)
-                  (sectionLabels[section]!, () => _jumpTo(section)),
-              ],
+      // Scrolled rows stop at the status bar instead of passing under the
+      // clock.
+      child: SafeArea(
+        bottom: false,
+        left: false,
+        right: false,
+        child: CustomScrollView(
+          controller: _scroll,
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          slivers: [
+            SliverToBoxAdapter(
+              child: _SettingsHeader(
+                controller: _search,
+                onQueryChanged: (_) => setState(() {}),
+                sections: [
+                  for (final section in _SettingsSection.values)
+                    (sectionLabels[section]!, () => _jumpTo(section)),
+                ],
+              ),
             ),
-          ),
-          SliverPadding(
-            padding: EdgeInsets.fromLTRB(16, 8, 16, 24 + systemBottomInset),
-            sliver: SliverToBoxAdapter(
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 720),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      general,
-                      chat,
-                      voice,
-                      ?assistant,
-                      defaults,
-                      onDevice,
-                      data,
-                      about,
-                      if (_search.text.isEmpty) _PrivacyPolicyLink(),
-                    ],
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(16, 8, 16, 24 + systemBottomInset),
+              sliver: SliverToBoxAdapter(
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 720),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        general,
+                        chat,
+                        voice,
+                        ?assistant,
+                        defaults,
+                        onDevice,
+                        data,
+                        about,
+                        if (_search.text.isEmpty) _PrivacyPolicyLink(),
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -807,12 +815,21 @@ class _AndroidAssistantSettingState
     with WidgetsBindingObserver {
   AndroidAssistantStatus? _status;
   bool _busy = false;
+  String _appName = 'LocalMind';
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _refreshStatus();
+    ref
+        .read(packageInfoProvider.future)
+        .then((info) {
+          if (mounted && info.appName.isNotEmpty) {
+            setState(() => _appName = info.appName);
+          }
+        })
+        .catchError((_) {});
   }
 
   @override
@@ -833,10 +850,23 @@ class _AndroidAssistantSettingState
 
     final service = ref.read(androidAssistantServiceProvider);
     try {
+      // Android only lets the user pick the assistant, in its "Digital
+      // assistant app" page; both calls open it.
+      var active = false;
       if (_status == AndroidAssistantStatus.available) {
-        await service.requestRole();
+        active = await service.requestRole();
       } else {
         await service.openSettings();
+      }
+      if (!active && mounted) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(
+            duration: const Duration(seconds: 8),
+            content: Text(
+              AppLocalizations.of(context)!.assistant_choose_hint(_appName),
+            ),
+          ),
+        );
       }
       await _refreshStatus();
     } on PlatformException catch (e) {
@@ -913,6 +943,17 @@ class _AndroidAssistantSettingState
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
+          if (status == AndroidAssistantStatus.available ||
+              status == AndroidAssistantStatus.manual) ...[
+            const SizedBox(height: 6),
+            Text(
+              l10n.assistant_choose_hint(_appName),
+              key: const ValueKey('assistant_choose_hint'),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.primary,
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           ShadButton.outline(
             onPressed: _busy || status == AndroidAssistantStatus.unsupported

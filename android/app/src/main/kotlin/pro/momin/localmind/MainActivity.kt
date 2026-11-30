@@ -1,19 +1,16 @@
 package pro.momin.localmind
 
 import androidx.annotation.NonNull
-import android.app.Activity
 import android.app.ActivityManager
 import android.app.role.RoleManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.view.WindowInsets
-import android.provider.Settings
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -26,7 +23,6 @@ class MainActivity : AudioServiceActivity() {
 
     private var assistantChannel: MethodChannel? = null
     private var pendingAssistantInvocation = false
-    private var pendingRoleRequest: MethodChannel.Result? = null
 
     private val imeWatchdog = ImeInsetsWatchdog(
         schedule = { delay, action -> window.decorView.postDelayed(action, delay) },
@@ -63,8 +59,6 @@ class MainActivity : AudioServiceActivity() {
     override fun onDestroy() {
         assistantChannel?.setMethodCallHandler(null)
         assistantChannel = null
-        pendingRoleRequest?.error("activity_detached", "Activity detached", null)
-        pendingRoleRequest = null
         super.onDestroy()
     }
 
@@ -212,14 +206,6 @@ class MainActivity : AudioServiceActivity() {
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        if (requestCode == ASSISTANT_ROLE_REQUEST_CODE) {
-            val result = pendingRoleRequest ?: return
-            pendingRoleRequest = null
-            result.success(
-                resultCode == Activity.RESULT_OK || getAssistantStatus() == "active"
-            )
-            return
-        }
         try {
             super.onActivityResult(requestCode, resultCode, data)
         } catch (error: IllegalStateException) {
@@ -265,58 +251,29 @@ class MainActivity : AudioServiceActivity() {
         }
     }
 
+    // Android doesn't let apps request the assistant role (it isn't
+    // requestable: createRequestRoleIntent comes straight back cancelled),
+    // so "Set as default" opens the system page where the user picks it.
     private fun requestAssistantRole(result: MethodChannel.Result) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            if (openAssistantSettings()) {
-                result.success(false)
-            } else {
-                result.error(
-                    "assistant_settings_unavailable",
-                    "Android assistant settings are unavailable.",
-                    null
-                )
-            }
-            return
-        }
-
-        val roleManager = getSystemService(RoleManager::class.java)
-        if (!roleManager.isRoleAvailable(RoleManager.ROLE_ASSISTANT)) {
-            result.success(false)
-            return
-        }
-        if (roleManager.isRoleHeld(RoleManager.ROLE_ASSISTANT)) {
+        if (getAssistantStatus() == "active") {
             result.success(true)
             return
         }
-        if (pendingRoleRequest != null) {
+        if (openAssistantSettings()) {
+            result.success(false)
+        } else {
             result.error(
-                "assistant_role_request_active",
-                "An assistant role request is already active.",
+                "assistant_settings_unavailable",
+                "Android assistant settings are unavailable.",
                 null
             )
-            return
         }
-
-        pendingRoleRequest = result
-        startActivityForResult(
-            roleManager.createRequestRoleIntent(RoleManager.ROLE_ASSISTANT),
-            ASSISTANT_ROLE_REQUEST_CODE
-        )
     }
 
     private fun openAssistantSettings(): Boolean {
-        val candidates = listOf(
-            Intent(Settings.ACTION_VOICE_INPUT_SETTINGS),
-            Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS),
-            Intent(
-                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                Uri.parse("package:$packageName")
-            )
-        )
-
-        for (candidate in candidates) {
+        for (action in AssistantSettingsIntents.ACTIONS) {
             try {
-                startActivity(candidate)
+                startActivity(Intent(action))
                 return true
             } catch (_: ActivityNotFoundException) {
                 // Try the next settings destination.
@@ -326,8 +283,6 @@ class MainActivity : AudioServiceActivity() {
     }
 
     companion object {
-        private const val ASSISTANT_ROLE_REQUEST_CODE = 4101
-
         // Only touched on the main thread, like ChatForegroundService's holds.
         private var nativeWorkActive = false
     }

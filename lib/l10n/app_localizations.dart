@@ -7413,6 +7413,12 @@ abstract class AppLocalizations {
   /// **'This tool can change data or send things on your behalf.'**
   String get tool_always_allow_risky;
 
+  /// Settings: how to make the app the default assistant in Android settings
+  ///
+  /// In en, this message translates to:
+  /// **'Android opens its Digital assistant app page: tap Digital assistant app and choose {app}.'**
+  String assistant_choose_hint(String app);
+
   /// Settings: page listing tools that run without asking
   ///
   /// In en, this message translates to:
