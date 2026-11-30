@@ -1,3 +1,4 @@
+import '../utils/speech_text.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -181,10 +182,11 @@ class SttNotifier extends Notifier<SttState> {
       await _speech.listen(
         onResult: (result) {
           if (!ref.mounted) return;
-          state = state.copyWith(recognizedWords: result.recognizedWords);
-          onResult(result.recognizedWords);
+          final words = cleanRecognizedSpeech(result.recognizedWords);
+          state = state.copyWith(recognizedWords: words);
+          onResult(words);
           if (result.finalResult && onFinal != null) {
-            onFinal(result.recognizedWords);
+            onFinal(words);
           }
         },
         onSoundLevelChange: (level) {
