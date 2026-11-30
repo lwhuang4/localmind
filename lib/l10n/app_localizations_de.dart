@@ -765,6 +765,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get auto_collapse_thinking => 'Denkprozess automatisch einklappen';
 
   @override
+  String get hide_thinking => 'Hide thinking';
+
+  @override
+  String get hide_thinking_desc =>
+      'Don\'t show the model\'s reasoning in chat. What is sent to the model doesn\'t change.';
+
+  @override
   String get auto_collapse_thinking_desc =>
       'Denkprozess nach Abschluss der Antwort automatisch einklappen, wenn eine Hauptantwort vorhanden ist';
 

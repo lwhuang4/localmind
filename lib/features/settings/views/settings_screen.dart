@@ -696,6 +696,12 @@ class _MoreChatOptionsPage extends ConsumerWidget {
                 onChanged: notifier.setAutoCollapseThinking,
               ),
               _ToggleSetting(
+                label: l10n.hide_thinking,
+                description: l10n.hide_thinking_desc,
+                value: settings.hideThinking,
+                onChanged: notifier.setHideThinking,
+              ),
+              _ToggleSetting(
                 label: l10n.show_system_messages_in_chat,
                 description: l10n.show_system_messages_in_chat_desc,
                 value: settings.showSystemMessagesInChat,

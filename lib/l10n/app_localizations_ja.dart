@@ -753,6 +753,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get auto_collapse_thinking => '思考プロセスを自動で折りたたむ';
 
   @override
+  String get hide_thinking => 'Hide thinking';
+
+  @override
+  String get hide_thinking_desc =>
+      'Don\'t show the model\'s reasoning in chat. What is sent to the model doesn\'t change.';
+
+  @override
   String get auto_collapse_thinking_desc =>
       'メインの回答が存在する場合、生成完了後に推論プロセスを自動で折りたたみます';
 

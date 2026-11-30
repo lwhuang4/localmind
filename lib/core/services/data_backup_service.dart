@@ -58,6 +58,7 @@ class DataBackupService {
     'webSearchProvider',
     'webSearchSearxngUrl',
     'webToolsAutoApprove',
+    'hideThinking',
     'smartRepliesUsePersona',
     'keepPersonaOnNewChat',
     'roleSwapButtonEnabled',

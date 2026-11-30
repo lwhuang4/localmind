@@ -772,6 +772,13 @@ class AppLocalizationsBn extends AppLocalizations {
       'চিন্তাভাবনা স্বয়ংক্রিয়ভাবে সংকুচিত করুন';
 
   @override
+  String get hide_thinking => 'Hide thinking';
+
+  @override
+  String get hide_thinking_desc =>
+      'Don\'t show the model\'s reasoning in chat. What is sent to the model doesn\'t change.';
+
+  @override
   String get auto_collapse_thinking_desc =>
       'মূল উত্তর উপস্থিত থাকলে প্রতিক্রিয়া তৈরি সম্পূর্ণ হওয়ার পরে যুক্তির প্রক্রিয়া স্বয়ংক্রিয়ভাবে সংকুচিত করুন';
 

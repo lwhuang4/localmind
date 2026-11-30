@@ -768,6 +768,13 @@ class AppLocalizationsVi extends AppLocalizations {
   String get auto_collapse_thinking => 'Tự động thu gọn suy luận';
 
   @override
+  String get hide_thinking => 'Hide thinking';
+
+  @override
+  String get hide_thinking_desc =>
+      'Don\'t show the model\'s reasoning in chat. What is sent to the model doesn\'t change.';
+
+  @override
   String get auto_collapse_thinking_desc =>
       'Tự động thu gọn quá trình suy luận sau khi tạo xong phản hồi nếu đã có câu trả lời chính';
 

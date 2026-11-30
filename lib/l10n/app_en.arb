@@ -1026,6 +1026,10 @@
   "@auto_collapse_thinking": {
     "description": "Toggle for automatically collapsing reasoning bubbles after generation completes"
   },
+  "hide_thinking": "Hide thinking",
+  "@hide_thinking": {"description": "Settings: switch that hides the model's reasoning in chat"},
+  "hide_thinking_desc": "Don't show the model's reasoning in chat. What is sent to the model doesn't change.",
+  "@hide_thinking_desc": {"description": "Settings: description of the hide thinking switch"},
   "auto_collapse_thinking_desc": "Automatically collapse reasoning process after response generation completes when a main answer is present",
   "@auto_collapse_thinking_desc": {
     "description": "Description for the auto-collapse thinking toggle"

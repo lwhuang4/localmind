@@ -767,6 +767,13 @@ class AppLocalizationsPl extends AppLocalizations {
   String get auto_collapse_thinking => 'Automatycznie zwijaj rozumowanie';
 
   @override
+  String get hide_thinking => 'Hide thinking';
+
+  @override
+  String get hide_thinking_desc =>
+      'Don\'t show the model\'s reasoning in chat. What is sent to the model doesn\'t change.';
+
+  @override
   String get auto_collapse_thinking_desc =>
       'Po zakończeniu generowania automatycznie zwiń proces rozumowania, jeśli model podał główną odpowiedź';
 

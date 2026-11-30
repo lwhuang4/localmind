@@ -44,6 +44,30 @@ class _MockSettingsNotifier extends SettingsNotifier {
 
 void main() {
   group('ReasoningWidget Tests', () {
+    testWidgets('shows nothing when hideThinking is on', (tester) async {
+      for (final streaming in [true, false]) {
+        await tester.pumpWidget(
+          _buildTestWidget(
+            reasoningContent: 'Secret chain of thought',
+            isStreaming: streaming,
+            settings: AppSettings(hideThinking: true),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Thinking'), findsNothing);
+        expect(find.text('Secret chain of thought'), findsNothing);
+        expect(find.byType(GptMarkdown), findsNothing);
+      }
+    });
+
+    test('hideThinking is off by default and persists', () {
+      expect(AppSettings().hideThinking, isFalse);
+      expect(AppSettings.fromMap(const {}).hideThinking, isFalse);
+      final on = AppSettings(hideThinking: true);
+      expect(AppSettings.fromJson(on.toJson()).hideThinking, isTrue);
+    });
+
     testWidgets(
       'remains expanded when hasMainContent is false (no main response)',
       (tester) async {

@@ -746,6 +746,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get auto_collapse_thinking => '自动折叠思考过程';
 
   @override
+  String get hide_thinking => 'Hide thinking';
+
+  @override
+  String get hide_thinking_desc =>
+      'Don\'t show the model\'s reasoning in chat. What is sent to the model doesn\'t change.';
+
+  @override
   String get auto_collapse_thinking_desc => '存在主要回复时，在生成完成后自动折叠推理过程';
 
   @override

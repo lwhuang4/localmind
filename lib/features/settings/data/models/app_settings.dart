@@ -82,6 +82,10 @@ class AppSettings {
   final bool locationToolsEnabled;
   final bool autoCollapseThinking;
 
+  /// Don't show the model's reasoning in chat. Display only: the request
+  /// sent to the model is unchanged.
+  final bool hideThinking;
+
   /// Whether the composer shows the live "processing prompt / generating"
   /// indicator and the per-chat prompts-processed chip.
   final bool showPromptProcessingIndicator;
@@ -156,6 +160,7 @@ class AppSettings {
     this.calendarToolsEnabled = false,
     this.locationToolsEnabled = false,
     this.autoCollapseThinking = false,
+    this.hideThinking = false,
     this.showPromptProcessingIndicator = true,
     this.sendTemperature = true,
     this.sendTopP = true,
@@ -219,6 +224,7 @@ class AppSettings {
     bool? calendarToolsEnabled,
     bool? locationToolsEnabled,
     bool? autoCollapseThinking,
+    bool? hideThinking,
     bool? showPromptProcessingIndicator,
     bool? sendTemperature,
     bool? sendTopP,
@@ -305,6 +311,7 @@ class AppSettings {
       calendarToolsEnabled: calendarToolsEnabled ?? this.calendarToolsEnabled,
       locationToolsEnabled: locationToolsEnabled ?? this.locationToolsEnabled,
       autoCollapseThinking: autoCollapseThinking ?? this.autoCollapseThinking,
+      hideThinking: hideThinking ?? this.hideThinking,
       showPromptProcessingIndicator:
           showPromptProcessingIndicator ?? this.showPromptProcessingIndicator,
       sendTemperature: sendTemperature ?? this.sendTemperature,
@@ -372,6 +379,7 @@ class AppSettings {
       'calendarToolsEnabled': calendarToolsEnabled,
       'locationToolsEnabled': locationToolsEnabled,
       'autoCollapseThinking': autoCollapseThinking,
+      'hideThinking': hideThinking,
       'showPromptProcessingIndicator': showPromptProcessingIndicator,
       'sendTemperature': sendTemperature,
       'sendTopP': sendTopP,
@@ -445,6 +453,7 @@ class AppSettings {
       calendarToolsEnabled: map['calendarToolsEnabled'] ?? false,
       locationToolsEnabled: map['locationToolsEnabled'] ?? false,
       autoCollapseThinking: map['autoCollapseThinking'] ?? false,
+      hideThinking: map['hideThinking'] as bool? ?? false,
       showPromptProcessingIndicator:
           map['showPromptProcessingIndicator'] ?? true,
       sendTemperature: map['sendTemperature'] ?? true,

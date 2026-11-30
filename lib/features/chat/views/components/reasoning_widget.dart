@@ -99,8 +99,9 @@ class _ReasoningWidgetState extends ConsumerState<ReasoningWidget>
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final hasContent = widget.reasoningContent?.isNotEmpty == true;
+    final hidden = ref.watch(settingsProvider.select((s) => s.hideThinking));
 
-    if (!hasContent && !widget.isStreaming) {
+    if (hidden || (!hasContent && !widget.isStreaming)) {
       return const SizedBox.shrink();
     }
 

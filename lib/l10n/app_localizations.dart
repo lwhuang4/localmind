@@ -1503,6 +1503,18 @@ abstract class AppLocalizations {
   /// **'Auto-collapse Thinking'**
   String get auto_collapse_thinking;
 
+  /// Settings: switch that hides the model's reasoning in chat
+  ///
+  /// In en, this message translates to:
+  /// **'Hide thinking'**
+  String get hide_thinking;
+
+  /// Settings: description of the hide thinking switch
+  ///
+  /// In en, this message translates to:
+  /// **'Don\'t show the model\'s reasoning in chat. What is sent to the model doesn\'t change.'**
+  String get hide_thinking_desc;
+
   /// Description for the auto-collapse thinking toggle
   ///
   /// In en, this message translates to:
