@@ -1,11 +1,26 @@
 import 'dart:convert';
 
+import '../data/tools/web/web_sources.dart';
 import 'markdown_html.dart';
 
-/// Results of a `web.search`-style tool: a JSON list of objects with a
-/// `url`, or null when [output] is something else.
+/// Results of a `web.search`-style tool: numbered `[n] title — link —
+/// snippet` lines, or (older replies) a JSON list of objects with a `url`.
+/// Null when [output] is something else.
 List<Map<String, dynamic>>? parseSearchResults(String output) {
   final trimmed = output.trim();
+  final lines = parseSourceLines(trimmed);
+  if (lines.isNotEmpty &&
+      lines.length == trimmed.split('\n').where((l) => l.isNotEmpty).length) {
+    return [
+      for (final source in lines)
+        {
+          'n': source.number,
+          'title': source.title,
+          'url': source.url,
+          'snippet': source.snippet,
+        },
+    ];
+  }
   if (!trimmed.startsWith('[')) return null;
   try {
     final decoded = jsonDecode(trimmed);
@@ -36,7 +51,7 @@ String toolResultMarkdown(String output) {
       RegExp(r'[\[\]]'),
       '',
     );
-    lines.add('${i + 1}. **[$label]($url)**');
+    lines.add('${result['n'] ?? i + 1}. **[$label]($url)**');
     final snippet = _oneLine(result['snippet']?.toString() ?? '');
     if (snippet.isNotEmpty) lines.add('   $snippet');
   }

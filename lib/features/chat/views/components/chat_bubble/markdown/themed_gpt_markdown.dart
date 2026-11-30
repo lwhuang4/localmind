@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
 import 'package:localmind/core/theme/colors.dart';
 import 'package:localmind/features/chat/data/tools/inline_tool_calls.dart';
+import 'package:localmind/features/chat/data/tools/web/web_sources.dart';
 import 'package:localmind/features/chat/utils/markdown_html.dart';
 import 'package:localmind/features/chat/utils/markdown_latex.dart';
 import 'package:localmind/features/chat/utils/markdown_tables.dart';
@@ -90,6 +91,7 @@ class ThemedGptMarkdown extends StatelessWidget {
       h6: style.copyWith(fontSize: 15, fontWeight: FontWeight.w600),
     );
 
+    final sources = footerSourceLinks(content);
     final markdown = GptMarkdownTheme(
       gptThemeData: gptTheme,
       child: GptMarkdown(
@@ -118,9 +120,20 @@ class ThemedGptMarkdown extends StatelessWidget {
           isDark: dark,
         ),
         // gpt_markdown turns any `[digits]` into a citation chip, which
-        // mangles code like `arr[0]`; local models don't cite sources.
-        sourceTagBuilder: (context, content, _) =>
-            Text('[$content]', style: style),
+        // mangles code like `arr[0]`. Plain text, except a number listed in
+        // the reply's Sources footer, which opens its page.
+        sourceTagBuilder: (context, content, _) {
+          final url = sources[content];
+          if (url == null) return Text('[$content]', style: style);
+          return GestureDetector(
+            key: ValueKey('source_tag_$content'),
+            onTap: () => _openLink(url),
+            child: Text(
+              '[$content]',
+              style: style.copyWith(color: gptTheme.linkColor),
+            ),
+          );
+        },
         onLinkTap: (url, title) {
           if (_isAudioUrl(url) && context.mounted) {
             showDialog(

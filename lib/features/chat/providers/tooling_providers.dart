@@ -9,6 +9,7 @@ import '../data/tools/tool_definition.dart';
 import '../data/mcp_server_manager.dart';
 import '../data/tools/web/web_search_client.dart';
 import '../data/tools/web/web_search_service.dart';
+import '../data/tools/web/web_sources.dart';
 import '../data/tools/web/web_tool_provider.dart';
 
 final mcpServerManagerProvider = Provider<McpServerManager>((ref) {
@@ -66,6 +67,12 @@ final webSearchReadyProvider = FutureProvider<bool>((ref) async {
   return ref.watch(webSearchServiceProvider).isConfigured();
 });
 
+/// Numbers web sources across the calls of one reply; the chat resets it
+/// when a new user turn starts.
+final webSourceLedgerProvider = Provider<WebSourceLedger>(
+  (ref) => WebSourceLedger(),
+);
+
 final toolRegistryProvider = Provider<ToolRegistry>((ref) {
   final mcpServerManager = ref.watch(mcpServerManagerProvider);
   return ToolRegistry(
@@ -74,6 +81,7 @@ final toolRegistryProvider = Provider<ToolRegistry>((ref) {
       WebToolProvider(
         service: ref.watch(webSearchServiceProvider),
         enabled: ref.watch(settingsProvider.select((s) => s.webSearchEnabled)),
+        ledger: ref.watch(webSourceLedgerProvider),
       ),
       McpToolProvider(serverManager: mcpServerManager),
     ],

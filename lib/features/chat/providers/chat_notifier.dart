@@ -36,6 +36,7 @@ import '../data/title_generation_service.dart';
 import '../data/tools/tool_definition.dart';
 import '../data/tools/tool_event.dart';
 import '../data/tools/tool_execution_loop.dart';
+import '../data/tools/web/web_sources.dart';
 import '../data/tools/web/web_tool_provider.dart';
 import '../data/tools/adapters/tool_transport_adapter.dart' show ParsedToolCall;
 import '../utils/attachment_helpers.dart';
@@ -1236,9 +1237,11 @@ class ChatNotifier extends Notifier<ChatState> {
       );
     }
 
+    _startWebSourceNumbering();
     if (searchWeb) {
       session.webContext = await _webContextFor(trimmedContent);
       if (!ref.mounted || session.cancelled) return;
+      _startWebSourceNumbering(webContext: session.webContext);
     }
 
     final messagesForApi = _buildMessagesForApi(
@@ -1496,6 +1499,8 @@ class ChatNotifier extends Notifier<ChatState> {
                     );
                     if (toolReply == null) return;
                     finalMessage = toolReply;
+                  } else {
+                    finalMessage = _withSourcesFooter(finalMessage, session);
                   }
 
                   await _saveMessage(finalMessage, persist: session.persisted);
@@ -1697,6 +1702,54 @@ class ChatNotifier extends Notifier<ChatState> {
             preview: preview,
           );
     }
+  }
+
+  /// Starts numbering web sources for a new user turn. Links from the
+  /// per-message search keep the numbers that context gave them.
+  void _startWebSourceNumbering({String? webContext}) {
+    final ledger = ref.read(webSourceLedgerProvider);
+    if (webContext == null) {
+      ledger.reset();
+      return;
+    }
+    for (final source in parseWebContextSources(webContext)) {
+      ledger.numberFor(source.url);
+    }
+  }
+
+  /// [message] with a Sources footer when its turn read the web: built from
+  /// the links the web tools (and the per-message search) actually returned,
+  /// so the sources show even when the model doesn't cite them. Skipped when
+  /// the model wrote its own sources list.
+  Message _withSourcesFooter(Message message, GenerationSession session) {
+    final events = <ToolEvent>[];
+    final byId = {for (final m in state.allMessages) m.id: m};
+    var parentId = message.parentMessageId;
+    while (parentId != null) {
+      final parent = byId[parentId];
+      if (parent == null || parent.role != MessageRole.assistant) break;
+      events.insertAll(0, parent.toolEvents ?? const []);
+      parentId = parent.parentMessageId;
+    }
+    final fromTools = webSourcesFromEvents(events);
+    final fromContext = session.webContext == null
+        ? const <WebSource>[]
+        : parseWebContextSources(session.webContext!);
+    final footer = sourcesFooter(
+      message.content,
+      selectFooterSources(
+        answer: message.content,
+        fetched: [...fromTools.fetched, ...fromContext.where((s) => s.fetched)],
+        searched: [
+          ...fromTools.searched,
+          ...fromContext.where((s) => !s.fetched),
+        ],
+      ),
+    );
+    if (footer == null || message.content.trim().isEmpty) return message;
+    return message.copyWith(
+      content: '${message.content.trimRight()}\n\n$footer',
+    );
   }
 
   /// Runs the per-message web search. Never throws: a failure becomes a note
@@ -2689,12 +2742,15 @@ class ChatNotifier extends Notifier<ChatState> {
       streamingMessage: continuationMessage,
       clearStreaming: false,
     );
-    final session = _beginSession(
-      continuationMessage.conversationId,
-      origin.server,
-      origin.chatService,
-      countsAsPrompt: origin.countsAsPrompt && !origin.promptCounted,
-    )..toolRounds = origin.toolRounds + 1;
+    final session =
+        _beginSession(
+            continuationMessage.conversationId,
+            origin.server,
+            origin.chatService,
+            countsAsPrompt: origin.countsAsPrompt && !origin.promptCounted,
+          )
+          ..toolRounds = origin.toolRounds + 1
+          ..webContext = origin.webContext;
     await _runAssistantStream(
       session,
       continuationMessage,
@@ -2715,6 +2771,7 @@ class ChatNotifier extends Notifier<ChatState> {
     final server = session.server;
     final chatService = session.chatService;
     final chatParams = ref.read(chatParamsProvider);
+    if (!isToolFollowup && !continueGeneration) _startWebSourceNumbering();
 
     final messagesForApi = continueGeneration
         ? _buildMessagesForContinue(selectedModel, assistantMessage)
@@ -2966,6 +3023,8 @@ class ChatNotifier extends Notifier<ChatState> {
                 );
                 if (toolReply == null) return;
                 finalMessage = toolReply;
+              } else if (completed) {
+                finalMessage = _withSourcesFooter(finalMessage, session);
               }
               await _saveMessage(finalMessage, persist: session.persisted);
               if (!ref.mounted) return;

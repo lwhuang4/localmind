@@ -231,6 +231,70 @@ void main() {
     },
   );
 
+  test('a reply that searched and read pages ends with its sources', () async {
+    await notifier.loadConversation(_conversationA);
+    mcpTools
+      ..enabled = true
+      ..names = ['web.search', 'web.fetch']
+      ..respond = (name, args) => switch ((name, args['q'] ?? args['url'])) {
+        ('web.search', 'a') =>
+          '[1] Apple Sleep — https://support.apple.com/108906 — Use Sleep\n'
+              '[2] Apple Support — https://support.apple.com/ — Help',
+        ('web.search', _) =>
+          '[1] Apple Sleep — https://support.apple.com/108906 — Use Sleep\n'
+              '[3] Review — https://example.com/sleep — Hands-on',
+        ('web.fetch', 'https://support.apple.com/108906') =>
+          '[1] Apple Sleep — https://support.apple.com/108906\n\nOpen Sleep…',
+        _ => '[4] Watch guide — https://support.apple.com/guide\n\nSchedules…',
+      };
+    container.read(chatMcpConfigProvider.notifier).setEnabled(true);
+    await notifier.sendMessage('How do I track sleep?');
+    await _pump();
+
+    Future<void> round(String tool, List<Map<String, dynamic>> calls) async {
+      for (final args in calls) {
+        chatService.controllers.last.add(
+          ChatResponse(
+            type: ChatResponseType.toolCall,
+            toolCall: ToolCallData(tool: tool, arguments: args),
+          ),
+        );
+      }
+      await chatService.finish();
+      for (var i = 0; i < 6; i++) {
+        await _pump();
+        if (container.read(chatProvider).pendingToolApproval != null) {
+          notifier.approveTool(true);
+        }
+      }
+    }
+
+    await round('web.search', [
+      {'q': 'a'},
+      {'q': 'b'},
+    ]);
+    await round('web.fetch', [
+      {'url': 'https://support.apple.com/108906'},
+      {'url': 'https://support.apple.com/guide'},
+    ]);
+    expect(mcpTools.executed, hasLength(4));
+    chatService.emit('Open the Sleep app and turn on Track Sleep [3].');
+    await chatService.finish();
+    await _pump();
+
+    final answer = container.read(chatProvider).messages.last.content;
+    expect(
+      answer,
+      'Open the Sleep app and turn on Track Sleep [3].\n\n'
+      '**Sources**\n\n'
+      '**[1]** [Apple Sleep](https://support.apple.com/108906) · support.apple.com\n\n'
+      '**[4]** [Watch guide](https://support.apple.com/guide) · support.apple.com\n\n'
+      '**[3]** [Review](https://example.com/sleep) · example.com',
+    );
+    // Stored with the message, so it survives a reload.
+    expect(notifier.saved.last.content, answer);
+  });
+
   test(
     'a long tool result never trims the question from the request',
     () async {
@@ -839,17 +903,20 @@ class _ControllableChatService implements ChatService {
 class _TestMcpToolProvider implements ToolProvider {
   bool enabled = false;
   String result = 'Lookup result';
+  List<String> names = ['lookup'];
+  String Function(String name, Map<String, dynamic> args)? respond;
   final executed = <String>[];
 
   @override
   Future<List<ToolDefinition>> listTools() async => [
     if (enabled)
-      const ToolDefinition(
-        name: 'lookup',
-        description: 'Look up a value.',
-        inputSchema: {'type': 'object'},
-        providerType: ToolProviderType.mcp,
-      ),
+      for (final name in names)
+        ToolDefinition(
+          name: name,
+          description: 'Look up a value.',
+          inputSchema: const {'type': 'object'},
+          providerType: ToolProviderType.mcp,
+        ),
   ];
 
   @override
@@ -858,7 +925,7 @@ class _TestMcpToolProvider implements ToolProvider {
     Map<String, dynamic> args,
   ) async {
     executed.add(name);
-    return ToolExecutionResult.success(result);
+    return ToolExecutionResult.success(respond?.call(name, args) ?? result);
   }
 }
 

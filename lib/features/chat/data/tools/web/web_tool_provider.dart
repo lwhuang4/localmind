@@ -1,16 +1,22 @@
-import 'dart:convert';
-
 import '../tool_definition.dart';
 import '../tool_registry.dart';
 import 'web_search_client.dart';
 import 'web_search_service.dart';
+import 'web_sources.dart';
 
 /// `web.search` and `web.fetch`, offered to models that call tools.
 class WebToolProvider implements ToolProvider {
-  WebToolProvider({required this.service, this.enabled = true});
+  WebToolProvider({
+    required this.service,
+    this.enabled = true,
+    WebSourceLedger? ledger,
+  }) : ledger = ledger ?? WebSourceLedger();
 
   final WebSearchService service;
   final bool enabled;
+
+  /// Numbers the links so `[n]` is the same page across one reply's calls.
+  final WebSourceLedger ledger;
 
   static const searchTool = 'web.search';
   static const fetchTool = 'web.fetch';
@@ -24,9 +30,11 @@ class WebToolProvider implements ToolProvider {
       ToolDefinition(
         name: searchTool,
         description:
-            'Search the web. Returns titles, links and short snippets. Use it '
-            'for recent events, facts you are unsure of, or anything the user '
-            'asks you to look up. Follow up with web.fetch to read a result.',
+            'Search the web. Returns numbered results, one per line: '
+            '[n] title — link — snippet. Use it for recent events, facts you '
+            'are unsure of, or anything the user asks you to look up. Follow '
+            'up with web.fetch to read a result. Cite the sources you use as '
+            '[n].',
         inputSchema: {
           'type': 'object',
           'properties': {
@@ -43,8 +51,9 @@ class WebToolProvider implements ToolProvider {
       ToolDefinition(
         name: fetchTool,
         description:
-            'Read a web page and return its main text. Use it on a link from '
-            'web.search or one the user gave.',
+            'Read a web page and return its main text, after a first line '
+            '[n] title — link. Use it on a link from web.search or one the '
+            'user gave. Cite the sources you use as [n].',
         inputSchema: {
           'type': 'object',
           'properties': {
@@ -72,17 +81,27 @@ class WebToolProvider implements ToolProvider {
             return const ToolExecutionResult.success('No results found.');
           }
           return ToolExecutionResult.success(
-            const JsonEncoder.withIndent(
-              '  ',
-            ).convert([for (final r in results) r.toJson()]),
+            [
+              for (final r in results)
+                formatSourceLine(
+                  ledger.numberFor(r.url),
+                  r.title,
+                  r.url,
+                  r.snippet,
+                ),
+            ].join('\n'),
           );
         case fetchTool:
-          final page = await service.fetch(args['url']?.toString() ?? '');
-          final title = page.title.isEmpty ? '' : '${page.title}\n';
+          final requested = args['url']?.toString() ?? '';
+          final page = await service.fetch(requested);
+          ledger.alias(requested, page.url);
           final note = page.truncated ? '\n\n[Page text was shortened.]' : '';
-          return ToolExecutionResult.success(
-            '$title${page.url}\n\n${page.text}$note',
+          final head = formatSourceLine(
+            ledger.numberFor(page.url),
+            page.title,
+            page.url,
           );
+          return ToolExecutionResult.success('$head\n\n${page.text}$note');
         default:
           return const ToolExecutionResult.failure('Unknown web tool');
       }

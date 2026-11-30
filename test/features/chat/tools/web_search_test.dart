@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:localmind/features/chat/data/tools/web/web_page_fetcher.dart';
 import 'package:localmind/features/chat/data/tools/web/web_search_client.dart';
 import 'package:localmind/features/chat/data/tools/web/web_search_service.dart';
+import 'package:localmind/features/chat/data/tools/web/web_sources.dart';
 import 'package:localmind/features/chat/data/tools/web/web_tool_provider.dart';
 import 'package:localmind/features/chat/providers/web_search_next_provider.dart';
 import 'package:localmind/features/settings/data/models/app_settings.dart';
@@ -273,14 +274,25 @@ void main() {
       ]);
     });
 
-    test('returns results as JSON', () async {
-      final result = await WebToolProvider(
+    test('returns numbered results, the same number on every call', () async {
+      final provider = WebToolProvider(
         service: configured,
-      ).execute(WebToolProvider.searchTool, {'query': 'q'});
-      expect(result.success, isTrue);
-      expect(jsonDecode(result.output), [
-        {'title': 'T', 'url': 'https://t.test', 'snippet': 'x'},
-      ]);
+        ledger: WebSourceLedger()..numberFor('https://seen.test'),
+      );
+      for (var i = 0; i < 2; i++) {
+        final result = await provider.execute(WebToolProvider.searchTool, {
+          'query': 'q',
+        });
+        expect(result.success, isTrue);
+        expect(result.output, '[2] T — https://t.test — x');
+      }
+    });
+
+    test('tool descriptions ask the model to cite [n]', () async {
+      final tools = await WebToolProvider(service: configured).listTools();
+      for (final tool in tools) {
+        expect(tool.description, contains('Cite the sources you use as [n]'));
+      }
     });
   });
 
