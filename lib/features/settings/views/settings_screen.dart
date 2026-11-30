@@ -701,6 +701,10 @@ class _MoreChatOptionsPage extends ConsumerWidget {
                 value: settings.hideThinking,
                 onChanged: notifier.setHideThinking,
               ),
+              _ToolActivitySetting(
+                value: settings.toolActivityMode,
+                onChanged: notifier.setToolActivity,
+              ),
               _ToggleSetting(
                 label: l10n.show_system_messages_in_chat,
                 description: l10n.show_system_messages_in_chat_desc,
@@ -1571,8 +1575,41 @@ class _ThemeOption extends StatelessWidget {
 
 /// A label on the left and a compact dropdown showing the current value on
 /// the right, in place of a header over a full-width field.
+class _ToolActivitySetting extends StatelessWidget implements _Searchable {
+  const _ToolActivitySetting({required this.value, required this.onChanged});
+
+  final ToolActivityMode value;
+  final ValueChanged<ToolActivityMode> onChanged;
+
+  @override
+  List<String> searchTerms(AppLocalizations l10n) => [
+    l10n.tool_activity,
+    l10n.tool_activity_desc,
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return _InlineDropdown<ToolActivityMode>(
+      key: const ValueKey('tool_activity_setting'),
+      label: l10n.tool_activity,
+      description: l10n.tool_activity_desc,
+      value: value,
+      onChanged: (mode) {
+        if (mode != null) onChanged(mode);
+      },
+      items: [
+        (ToolActivityMode.compact, l10n.tool_activity_compact, null),
+        (ToolActivityMode.full, l10n.tool_activity_full, null),
+        (ToolActivityMode.hidden, l10n.tool_activity_hidden, null),
+      ],
+    );
+  }
+}
+
 class _InlineDropdown<T> extends StatelessWidget {
   const _InlineDropdown({
+    super.key,
     required this.label,
     required this.value,
     required this.items,

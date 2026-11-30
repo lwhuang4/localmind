@@ -186,6 +186,8 @@ class SettingsNotifier extends Notifier<AppSettings> {
       _update(state.copyWith(autoCollapseThinking: value));
   void setHideThinking(bool value) =>
       _update(state.copyWith(hideThinking: value));
+  void setToolActivity(ToolActivityMode value) =>
+      _update(state.copyWith(toolActivity: value.name));
   void setSendTemperature(bool value) =>
       _update(state.copyWith(sendTemperature: value));
   void setSendTopP(bool value) => _update(state.copyWith(sendTopP: value));

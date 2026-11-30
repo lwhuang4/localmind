@@ -1503,6 +1503,84 @@ abstract class AppLocalizations {
   /// **'Auto-collapse Thinking'**
   String get auto_collapse_thinking;
 
+  /// Settings: how tool calls (web search, fetch, MCP) show in replies
+  ///
+  /// In en, this message translates to:
+  /// **'Tool activity'**
+  String get tool_activity;
+
+  /// Settings: description of the tool activity choice
+  ///
+  /// In en, this message translates to:
+  /// **'Compact shows one line per reply that opens to the details. Failed calls always show.'**
+  String get tool_activity_desc;
+
+  /// Tool activity choice: one slim line
+  ///
+  /// In en, this message translates to:
+  /// **'Compact'**
+  String get tool_activity_compact;
+
+  /// Tool activity choice: every call's card
+  ///
+  /// In en, this message translates to:
+  /// **'Full'**
+  String get tool_activity_full;
+
+  /// Tool activity choice: hide tool calls
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden'**
+  String get tool_activity_hidden;
+
+  /// Compact tool line: number of web searches
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{searched} other{searched {count}×}}'**
+  String tool_summary_searched(int count);
+
+  /// Compact tool line: number of pages fetched
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{read 1 page} other{read {count} pages}}'**
+  String tool_summary_read(int count);
+
+  /// Compact tool line: number of other tool calls
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{used 1 tool} other{used {count} tools}}'**
+  String tool_summary_used(int count);
+
+  /// Compact tool line: number of failed tool calls
+  ///
+  /// In en, this message translates to:
+  /// **'{count} failed'**
+  String tool_summary_failed(int count);
+
+  /// Compact tool line: number of tool calls the user rejected
+  ///
+  /// In en, this message translates to:
+  /// **'{count} declined'**
+  String tool_summary_declined(int count);
+
+  /// Compact tool line: a web search is running
+  ///
+  /// In en, this message translates to:
+  /// **'searching…'**
+  String get tool_summary_searching;
+
+  /// Compact tool line: a page is being read
+  ///
+  /// In en, this message translates to:
+  /// **'reading…'**
+  String get tool_summary_reading;
+
+  /// Compact tool line: a tool is running
+  ///
+  /// In en, this message translates to:
+  /// **'working…'**
+  String get tool_summary_working;
+
   /// Settings: switch that hides the model's reasoning in chat
   ///
   /// In en, this message translates to:

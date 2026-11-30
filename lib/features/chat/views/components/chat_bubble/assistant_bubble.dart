@@ -11,6 +11,9 @@ import 'package:localmind/features/chat/views/components/message_action_bar.dart
 import 'package:localmind/features/chat/views/components/message_actions_sheet.dart';
 import 'package:localmind/features/chat/views/components/message_variant_navigator.dart';
 import 'markdown/themed_gpt_markdown.dart';
+import 'package:localmind/features/chat/utils/tool_turns.dart';
+import 'package:localmind/features/settings/data/models/app_settings.dart';
+import 'tool_bubble/tool_activity_line.dart';
 import 'tool_bubble/tool_timeline.dart';
 import 'chat_error_display.dart';
 import 'attachment_list.dart';
@@ -33,6 +36,8 @@ class AssistantBubble extends StatelessWidget {
     this.onShare,
     this.allMessages = const [],
     this.isStreaming = false,
+    this.toolActivity = ToolActivityMode.full,
+    this.toolTurn = const ToolTurnSlot(),
   });
 
   final Message message;
@@ -49,6 +54,12 @@ class AssistantBubble extends StatelessWidget {
   final VoidCallback? onModelLongPress;
   final void Function(int direction)? onCycleVariant;
   final bool isStreaming;
+
+  /// How tool calls show (the Tool activity setting).
+  final ToolActivityMode toolActivity;
+
+  /// Where this message sits in a reply that used tools.
+  final ToolTurnSlot toolTurn;
 
   @override
   Widget build(BuildContext context) {
@@ -111,10 +122,22 @@ class AssistantBubble extends StatelessWidget {
                 child: ChatErrorDisplay(errorMessage: message.errorMessage!),
               ),
             ),
-          if (message.toolEvents != null && message.toolEvents!.isNotEmpty)
+          if (toolActivity == ToolActivityMode.full &&
+              (message.toolEvents?.isNotEmpty ?? false))
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: ToolTimeline(events: message.toolEvents!),
+            )
+          else if (toolActivity != ToolActivityMode.full &&
+              !toolTurn.hideOwnToolEvents &&
+              ((toolTurn.turnToolEvents ?? message.toolEvents)?.isNotEmpty ??
+                  false))
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: ToolActivityLine(
+                events: toolTurn.turnToolEvents ?? message.toolEvents!,
+                errorsOnly: toolActivity == ToolActivityMode.hidden,
+              ),
             ),
           if (isStreaming && message.content.isNotEmpty)
             const Padding(
@@ -123,7 +146,7 @@ class AssistantBubble extends StatelessWidget {
             ),
           // The model name, time and generation stats live in the
           // actions sheet ("more") rather than under every reply.
-          if (!isStreaming)
+          if (!isStreaming && toolTurn.showActionBar)
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Row(

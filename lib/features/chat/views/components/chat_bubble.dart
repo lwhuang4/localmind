@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:localmind/core/models/enums.dart';
 import 'package:localmind/features/chat/data/models/message.dart';
+import 'package:localmind/features/chat/utils/tool_turns.dart';
+import 'package:localmind/features/settings/data/models/app_settings.dart';
 import 'chat_bubble/animated_bubble.dart';
 import 'chat_bubble/user_bubble.dart';
 import 'chat_bubble/assistant_bubble.dart';
@@ -24,7 +26,12 @@ class ChatBubble extends StatelessWidget {
     this.onSave,
     this.onShare,
     this.isStreaming = false,
+    this.toolActivity = ToolActivityMode.full,
+    this.toolTurn = const ToolTurnSlot(),
   });
+
+  final ToolActivityMode toolActivity;
+  final ToolTurnSlot toolTurn;
 
   final Message message;
   final List<Message> allMessages;
@@ -94,6 +101,8 @@ class ChatBubble extends StatelessWidget {
             onSave: onSave,
             onShare: onShare,
             isStreaming: isStreaming,
+            toolActivity: toolActivity,
+            toolTurn: toolTurn,
           ),
         );
       case MessageRole.system:

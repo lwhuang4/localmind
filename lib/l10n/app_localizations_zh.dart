@@ -746,6 +746,74 @@ class AppLocalizationsZh extends AppLocalizations {
   String get auto_collapse_thinking => '自动折叠思考过程';
 
   @override
+  String get tool_activity => 'Tool activity';
+
+  @override
+  String get tool_activity_desc =>
+      'Compact shows one line per reply that opens to the details. Failed calls always show.';
+
+  @override
+  String get tool_activity_compact => 'Compact';
+
+  @override
+  String get tool_activity_full => 'Full';
+
+  @override
+  String get tool_activity_hidden => 'Hidden';
+
+  @override
+  String tool_summary_searched(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'searched $count×',
+      one: 'searched',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String tool_summary_read(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'read $count pages',
+      one: 'read 1 page',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String tool_summary_used(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'used $count tools',
+      one: 'used 1 tool',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String tool_summary_failed(int count) {
+    return '$count failed';
+  }
+
+  @override
+  String tool_summary_declined(int count) {
+    return '$count declined';
+  }
+
+  @override
+  String get tool_summary_searching => 'searching…';
+
+  @override
+  String get tool_summary_reading => 'reading…';
+
+  @override
+  String get tool_summary_working => 'working…';
+
+  @override
   String get hide_thinking => 'Hide thinking';
 
   @override

@@ -86,6 +86,10 @@ class AppSettings {
   /// sent to the model is unchanged.
   final bool hideThinking;
 
+  /// How tool calls show in replies: a [ToolActivityMode] name.
+  final String toolActivity;
+  ToolActivityMode get toolActivityMode => ToolActivityMode.parse(toolActivity);
+
   /// Whether the composer shows the live "processing prompt / generating"
   /// indicator and the per-chat prompts-processed chip.
   final bool showPromptProcessingIndicator;
@@ -161,6 +165,7 @@ class AppSettings {
     this.locationToolsEnabled = false,
     this.autoCollapseThinking = false,
     this.hideThinking = false,
+    this.toolActivity = 'compact',
     this.showPromptProcessingIndicator = true,
     this.sendTemperature = true,
     this.sendTopP = true,
@@ -225,6 +230,7 @@ class AppSettings {
     bool? locationToolsEnabled,
     bool? autoCollapseThinking,
     bool? hideThinking,
+    String? toolActivity,
     bool? showPromptProcessingIndicator,
     bool? sendTemperature,
     bool? sendTopP,
@@ -312,6 +318,7 @@ class AppSettings {
       locationToolsEnabled: locationToolsEnabled ?? this.locationToolsEnabled,
       autoCollapseThinking: autoCollapseThinking ?? this.autoCollapseThinking,
       hideThinking: hideThinking ?? this.hideThinking,
+      toolActivity: toolActivity ?? this.toolActivity,
       showPromptProcessingIndicator:
           showPromptProcessingIndicator ?? this.showPromptProcessingIndicator,
       sendTemperature: sendTemperature ?? this.sendTemperature,
@@ -380,6 +387,7 @@ class AppSettings {
       'locationToolsEnabled': locationToolsEnabled,
       'autoCollapseThinking': autoCollapseThinking,
       'hideThinking': hideThinking,
+      'toolActivity': toolActivity,
       'showPromptProcessingIndicator': showPromptProcessingIndicator,
       'sendTemperature': sendTemperature,
       'sendTopP': sendTopP,
@@ -454,6 +462,7 @@ class AppSettings {
       locationToolsEnabled: map['locationToolsEnabled'] ?? false,
       autoCollapseThinking: map['autoCollapseThinking'] ?? false,
       hideThinking: map['hideThinking'] as bool? ?? false,
+      toolActivity: map['toolActivity'] as String? ?? 'compact',
       showPromptProcessingIndicator:
           map['showPromptProcessingIndicator'] ?? true,
       sendTemperature: map['sendTemperature'] ?? true,
@@ -525,4 +534,21 @@ class AppSettings {
 
   factory AppSettings.fromJson(String source) =>
       AppSettings.fromMap(json.decode(source));
+}
+
+/// How tool calls show in a reply.
+enum ToolActivityMode {
+  /// One slim line per turn that expands to the details.
+  compact,
+
+  /// Every call's card and result bubble.
+  full,
+
+  /// Nothing, except failed calls.
+  hidden;
+
+  static ToolActivityMode parse(String? name) => values.firstWhere(
+    (mode) => mode.name == name,
+    orElse: () => ToolActivityMode.compact,
+  );
 }

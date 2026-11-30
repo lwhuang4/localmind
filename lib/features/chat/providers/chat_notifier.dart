@@ -1878,12 +1878,19 @@ class ChatNotifier extends Notifier<ChatState> {
     int estimatedTokens = 0;
     final result = <Message>[];
     const tokensPerChar = 4;
+    // The current turn — the last user message and the tool rounds after
+    // it — is always sent: dropping the question because fetched pages are
+    // long left the model answering nothing.
+    final lastUser = messages.lastIndexWhere(
+      (message) => message.role == MessageRole.user,
+    );
+    final keepFrom = lastUser < 0 ? messages.length : lastUser;
 
     for (int i = messages.length - 1; i >= 0; i--) {
       final message = messages[i];
       estimatedTokens += (message.content.length / tokensPerChar).ceil();
 
-      if (estimatedTokens > contextLength) {
+      if (estimatedTokens > contextLength && i < keepFrom) {
         break;
       }
       result.insert(0, message);

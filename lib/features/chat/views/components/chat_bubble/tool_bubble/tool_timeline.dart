@@ -6,56 +6,57 @@ import 'package:localmind/features/chat/data/tools/tool_event.dart';
 import 'package:localmind/features/chat/data/models/grouped_tool_call.dart';
 import 'tool_row.dart';
 
+/// One entry per tool call, merging its requested/running/completed events.
+List<GroupedToolCall> groupToolEvents(List<ToolEvent> events) {
+  final Map<String, GroupedToolCall> groups = {};
+  final List<String> orderedBaseIds = [];
+
+  for (final event in events) {
+    final dotIndex = event.eventId.lastIndexOf('.');
+    final baseId = dotIndex != -1
+        ? event.eventId.substring(0, dotIndex)
+        : event.eventId;
+
+    if (!orderedBaseIds.contains(baseId)) {
+      orderedBaseIds.add(baseId);
+    }
+
+    final existing = groups[baseId];
+    if (existing == null) {
+      groups[baseId] = GroupedToolCall(
+        baseId: baseId,
+        toolName: event.toolName,
+        providerType: event.providerType,
+        providerRef: event.providerRef,
+        arguments: event.arguments,
+        status: event.status,
+        result: event.result,
+        error: event.error,
+        durationMs: event.durationMs,
+        timestamp: event.timestamp,
+      );
+    } else {
+      groups[baseId] = GroupedToolCall(
+        baseId: baseId,
+        toolName: event.toolName,
+        providerType: event.providerType,
+        providerRef: event.providerRef,
+        arguments: event.arguments ?? existing.arguments,
+        status: event.status,
+        result: event.result ?? existing.result,
+        error: event.error ?? existing.error,
+        durationMs: event.durationMs ?? existing.durationMs,
+        timestamp: event.timestamp,
+      );
+    }
+  }
+
+  return orderedBaseIds.map((id) => groups[id]!).toList();
+}
+
 class ToolTimeline extends StatelessWidget {
   const ToolTimeline({super.key, required this.events});
   final List<ToolEvent> events;
-
-  List<GroupedToolCall> _groupEvents(List<ToolEvent> events) {
-    final Map<String, GroupedToolCall> groups = {};
-    final List<String> orderedBaseIds = [];
-
-    for (final event in events) {
-      final dotIndex = event.eventId.lastIndexOf('.');
-      final baseId = dotIndex != -1
-          ? event.eventId.substring(0, dotIndex)
-          : event.eventId;
-
-      if (!orderedBaseIds.contains(baseId)) {
-        orderedBaseIds.add(baseId);
-      }
-
-      final existing = groups[baseId];
-      if (existing == null) {
-        groups[baseId] = GroupedToolCall(
-          baseId: baseId,
-          toolName: event.toolName,
-          providerType: event.providerType,
-          providerRef: event.providerRef,
-          arguments: event.arguments,
-          status: event.status,
-          result: event.result,
-          error: event.error,
-          durationMs: event.durationMs,
-          timestamp: event.timestamp,
-        );
-      } else {
-        groups[baseId] = GroupedToolCall(
-          baseId: baseId,
-          toolName: event.toolName,
-          providerType: event.providerType,
-          providerRef: event.providerRef,
-          arguments: event.arguments ?? existing.arguments,
-          status: event.status,
-          result: event.result ?? existing.result,
-          error: event.error ?? existing.error,
-          durationMs: event.durationMs ?? existing.durationMs,
-          timestamp: event.timestamp,
-        );
-      }
-    }
-
-    return orderedBaseIds.map((id) => groups[id]!).toList();
-  }
 
   String _formatArgs(Map<String, dynamic> args) {
     if (args.isEmpty) return '';
@@ -71,7 +72,7 @@ class ToolTimeline extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final groupedCalls = _groupEvents(events);
+    final groupedCalls = groupToolEvents(events);
 
     if (groupedCalls.isEmpty) {
       return const SizedBox.shrink();
@@ -150,31 +151,35 @@ class ToolTimeline extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 4),
+          // A Column, not a shrink-wrapped ListView: a ListView adds the
+          // screen's safe-area insets as padding, which left a large empty
+          // band inside this card.
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: ListView.separated(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: groupedCalls.length,
-              separatorBuilder: (context, index) => Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Divider(
-                  height: 1,
-                  thickness: 1,
-                  color: isDark
-                      ? const Color(0xFF313244).withValues(alpha: 0.3)
-                      : const Color(0xFFE0E5F5).withValues(alpha: 0.5),
-                ),
-              ),
-              itemBuilder: (context, index) => ToolRowWidget(
-                call: groupedCalls[index],
-                isDark: isDark,
-                formatArgs: _formatArgs,
-              ),
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < groupedCalls.length; i++) ...[
+                  if (i > 0)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Divider(
+                        height: 1,
+                        thickness: 1,
+                        color: isDark
+                            ? const Color(0xFF313244).withValues(alpha: 0.3)
+                            : const Color(0xFFE0E5F5).withValues(alpha: 0.5),
+                      ),
+                    ),
+                  ToolRowWidget(
+                    call: groupedCalls[i],
+                    isDark: isDark,
+                    formatArgs: _formatArgs,
+                  ),
+                ],
+              ],
             ),
           ),
-          const SizedBox(height: 4),
         ],
       ),
     );

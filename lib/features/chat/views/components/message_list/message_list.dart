@@ -7,6 +7,8 @@ import 'package:localmind/features/chat/data/models/message.dart';
 import 'package:localmind/features/chat/providers/chat_providers.dart';
 import 'package:localmind/features/conversations/providers/conversation_providers.dart';
 import 'package:localmind/l10n/app_localizations.dart';
+import 'package:localmind/features/chat/utils/tool_turns.dart';
+import 'package:localmind/features/settings/data/models/app_settings.dart';
 import '../chat_bubble.dart';
 
 class MessageList extends StatelessWidget {
@@ -247,6 +249,9 @@ class _MessageList extends ConsumerWidget {
     final showSystemMessages = ref.watch(
       settingsProvider.select((s) => s.showSystemMessagesInChat),
     );
+    final toolActivity = ref.watch(
+      settingsProvider.select((s) => s.toolActivityMode),
+    );
     final visibleMessages = <Message>[];
 
     // The streaming message only belongs at the end of the currently
@@ -262,6 +267,11 @@ class _MessageList extends ConsumerWidget {
       if (!showSystemMessages && message.role == MessageRole.system) {
         continue;
       }
+      // Tool results are inside the reply's tool line unless shown in full.
+      if (toolActivity != ToolActivityMode.full &&
+          message.role == MessageRole.tool) {
+        continue;
+      }
       if (streamingBelongsToActiveTimeline &&
           message.id == streamingMessage!.id &&
           isStreaming) {
@@ -272,6 +282,12 @@ class _MessageList extends ConsumerWidget {
 
     final showTrailingStreamingBubble =
         streamingBelongsToActiveTimeline && isStreaming;
+    final toolTurns = layoutToolTurns([
+      ...visibleMessages,
+      if (showTrailingStreamingBubble) streamingMessage!,
+    ]);
+    ToolTurnSlot toolTurnOf(Message m) =>
+        toolTurns[m.id] ?? const ToolTurnSlot();
 
     return ListView.builder(
       controller: scrollController,
@@ -289,6 +305,8 @@ class _MessageList extends ConsumerWidget {
             allMessages: allMessages,
             isStreaming: true,
             onModelTap: onModelPicker,
+            toolActivity: toolActivity,
+            toolTurn: toolTurnOf(streamingMessage!),
           );
         }
 
@@ -325,6 +343,8 @@ class _MessageList extends ConsumerWidget {
               : null,
           onSave: onSave,
           onShare: onShare == null ? null : () => onShare!(message),
+          toolActivity: toolActivity,
+          toolTurn: toolTurnOf(message),
         );
 
         return Column(

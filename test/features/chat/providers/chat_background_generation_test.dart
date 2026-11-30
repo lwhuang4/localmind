@@ -231,6 +231,44 @@ void main() {
     },
   );
 
+  test(
+    'a long tool result never trims the question from the request',
+    () async {
+      await notifier.loadConversation(_conversationA);
+      mcpTools.enabled = true;
+      // About 10k tokens, well over the 4096-token default context.
+      mcpTools.result = 'page text ' * 4000;
+      container.read(chatMcpConfigProvider.notifier).setEnabled(true);
+      await notifier.sendMessage('What does the page say?');
+      await _pump();
+      chatService.controllers.last.add(
+        const ChatResponse(
+          type: ChatResponseType.toolCall,
+          toolCall: ToolCallData(tool: 'lookup', arguments: {}),
+        ),
+      );
+      await chatService.finish();
+      for (var i = 0; i < 5; i++) {
+        await _pump();
+        if (container.read(chatProvider).pendingToolApproval != null) {
+          notifier.approveTool(true);
+        }
+      }
+
+      final followUp = chatService.requests.last;
+      expect(chatService.requests, hasLength(2));
+      expect(
+        followUp.map((m) => m.content),
+        contains('What does the page say?'),
+      );
+      expect(followUp.where((m) => m.role == MessageRole.tool), hasLength(1));
+      // Older history still gives way.
+      expect(followUp.map((m) => m.content), isNot(contains('Hi A')));
+      await chatService.finish();
+      await _pump();
+    },
+  );
+
   test('tool follow-ups stop offering tools after the round limit', () async {
     await notifier.loadConversation(_conversationA);
     mcpTools.enabled = true;
@@ -800,6 +838,7 @@ class _ControllableChatService implements ChatService {
 
 class _TestMcpToolProvider implements ToolProvider {
   bool enabled = false;
+  String result = 'Lookup result';
   final executed = <String>[];
 
   @override
@@ -819,7 +858,7 @@ class _TestMcpToolProvider implements ToolProvider {
     Map<String, dynamic> args,
   ) async {
     executed.add(name);
-    return const ToolExecutionResult.success('Lookup result');
+    return ToolExecutionResult.success(result);
   }
 }
 
