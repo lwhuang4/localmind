@@ -1,6 +1,7 @@
 import 'package:hugeicons/hugeicons.dart';
 import 'package:flutter/material.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
+import 'package:localmind/core/theme/colors.dart';
 import 'package:localmind/features/chat/data/tools/inline_tool_calls.dart';
 import 'package:localmind/features/chat/utils/markdown_html.dart';
 import 'package:localmind/features/chat/utils/markdown_latex.dart';
@@ -17,6 +18,7 @@ class ThemedGptMarkdown extends StatelessWidget {
     required this.isDark,
     required this.style,
     this.convertHtml = true,
+    this.onAccent = false,
   });
 
   final String content;
@@ -26,6 +28,11 @@ class ThemedGptMarkdown extends StatelessWidget {
   /// Rewrite HTML tags in [content] as markdown (see [normalizeInlineHtml])
   /// and hide `<tool_call>` markup a model printed instead of calling a tool.
   final bool convertHtml;
+
+  /// Drawn on a solid coloured fill (the user's bubble): links white and
+  /// underlined, inline code on a dark chip, quote bars light, and code
+  /// blocks and tables in their dark style.
+  final bool onAccent;
 
   static const _lightLinkColor = Color(0xFF1D4ED8);
   static const _darkLinkColor = Color(0xFF7AB4FF);
@@ -53,14 +60,27 @@ class ThemedGptMarkdown extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dark = isDark || onAccent;
     final gptTheme = GptMarkdownThemeData(
-      brightness: isDark ? Brightness.dark : Brightness.light,
+      brightness: dark ? Brightness.dark : Brightness.light,
       highlightColor: isDark
           ? const Color(0xFF334155)
           : const Color(0xFFDBEAFE),
-      linkColor: isDark ? _darkLinkColor : _lightLinkColor,
-      linkHoverColor: isDark ? _darkLinkColor : _lightLinkColor,
-      hrLineColor: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+      linkColor: onAccent
+          ? AppColors.onUserBubble
+          : isDark
+          ? _darkLinkColor
+          : _lightLinkColor,
+      linkHoverColor: onAccent
+          ? AppColors.onUserBubble
+          : isDark
+          ? _darkLinkColor
+          : _lightLinkColor,
+      hrLineColor: onAccent
+          ? Colors.white54
+          : isDark
+          ? const Color(0xFF334155)
+          : const Color(0xFFE2E8F0),
       hrLineThickness: 1.0,
       h1: style.copyWith(fontSize: 24, fontWeight: FontWeight.w700),
       h2: style.copyWith(fontSize: 21, fontWeight: FontWeight.w700),
@@ -70,7 +90,7 @@ class ThemedGptMarkdown extends StatelessWidget {
       h6: style.copyWith(fontSize: 15, fontWeight: FontWeight.w600),
     );
 
-    return GptMarkdownTheme(
+    final markdown = GptMarkdownTheme(
       gptThemeData: gptTheme,
       child: GptMarkdown(
         normalizeDollarLatex(
@@ -84,14 +104,18 @@ class ThemedGptMarkdown extends StatelessWidget {
         followLinkColor: true,
         imageBuilder: _buildImageOrAudio,
         codeBuilder: (context, name, code, closed) =>
-            MarkdownCodeBlock(language: name, code: code, isDark: isDark),
-        highlightBuilder: (context, text, style) =>
-            MarkdownInlineCode(text: text, style: style, isDark: isDark),
+            MarkdownCodeBlock(language: name, code: code, isDark: dark),
+        highlightBuilder: (context, text, style) => MarkdownInlineCode(
+          text: text,
+          style: style,
+          isDark: dark,
+          onAccent: onAccent,
+        ),
         tableBuilder: (context, rows, textStyle, config) => MarkdownTable(
           rows: rows,
           style: textStyle,
           config: config,
-          isDark: isDark,
+          isDark: dark,
         ),
         // gpt_markdown turns any `[digits]` into a citation chip, which
         // mangles code like `arr[0]`; local models don't cite sources.
@@ -111,6 +135,17 @@ class ThemedGptMarkdown extends StatelessWidget {
           _openLink(url);
         },
       ),
+    );
+    if (!onAccent) return markdown;
+    // gpt_markdown draws the quote bar in the theme's onSurfaceVariant.
+    final theme = Theme.of(context);
+    return Theme(
+      data: theme.copyWith(
+        colorScheme: theme.colorScheme.copyWith(
+          onSurfaceVariant: Colors.white70,
+        ),
+      ),
+      child: markdown,
     );
   }
 
@@ -214,11 +249,15 @@ class MarkdownInlineCode extends StatelessWidget {
     required this.text,
     required this.style,
     required this.isDark,
+    this.onAccent = false,
   });
 
   final String text;
   final TextStyle style;
   final bool isDark;
+
+  /// On the user's coloured bubble: a translucent dark chip, white text.
+  final bool onAccent;
 
   @override
   Widget build(BuildContext context) {
@@ -226,15 +265,24 @@ class MarkdownInlineCode extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF2E2E2E) : const Color(0xFFF0F0F2),
+        color: onAccent
+            ? AppColors.userBubbleCode
+            : isDark
+            ? const Color(0xFF2E2E2E)
+            : const Color(0xFFF0F0F2),
         borderRadius: BorderRadius.circular(5),
-        border: Border.all(
-          color: isDark ? const Color(0xFF3F3F3F) : const Color(0xFFE2E2E5),
-        ),
+        border: onAccent
+            ? null
+            : Border.all(
+                color: isDark
+                    ? const Color(0xFF3F3F3F)
+                    : const Color(0xFFE2E2E5),
+              ),
       ),
       child: Text(
         text,
         style: style.copyWith(
+          color: onAccent ? AppColors.onUserBubble : null,
           fontFamily: 'monospace',
           fontFamilyFallback: const ['Menlo', 'Roboto Mono', 'Courier'],
           fontSize: fontSize,

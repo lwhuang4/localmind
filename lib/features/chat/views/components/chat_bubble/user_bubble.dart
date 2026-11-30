@@ -79,8 +79,8 @@ class UserBubble extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
                 color: isDark
-                    ? AppColors.darkSurfaceCard
-                    : AppColors.lightSurface,
+                    ? AppColors.userBubbleDark
+                    : AppColors.userBubbleLight,
                 borderRadius: BorderRadiusDirectional.only(
                   topStart: Radius.circular(18),
                   topEnd: Radius.circular(18),
@@ -104,10 +104,9 @@ class UserBubble extends StatelessWidget {
                     content: message.content,
                     isDark: isDark,
                     convertHtml: false,
-                    style: TextStyle(
-                      color: isDark
-                          ? AppColors.darkPrimaryText
-                          : AppColors.lightPrimaryText,
+                    onAccent: true,
+                    style: const TextStyle(
+                      color: AppColors.onUserBubble,
                       fontSize: 16,
                       height: 1.6,
                     ),

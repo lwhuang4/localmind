@@ -39,4 +39,12 @@ class AppColors {
   static const Color success = Color(0xFF22C55E);
   static const Color error = Color(0xFFEF4444);
   static const Color warning = Color(0xFFF59E0B);
+
+  /// The user's own chat bubble: solid teal with white text.
+  static const Color userBubbleLight = Color(0xFF0F7B83);
+  static const Color userBubbleDark = Color(0xFF11727A);
+  static const Color onUserBubble = Colors.white;
+
+  /// Inline code on the user bubble (rgba(0, 0, 0, .45)).
+  static const Color userBubbleCode = Color(0x73000000);
 }
