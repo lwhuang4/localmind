@@ -26,6 +26,7 @@ import '../../personas/providers/personas_providers.dart';
 import '../../servers/providers/server_providers.dart';
 import '../data/models/app_settings.dart';
 import 'data_backup_actions.dart';
+import 'tool_approvals_page.dart';
 
 /// Settings on one page: search and section chips up top, then compact
 /// grouped lists. The chat options people change least live one level down
@@ -199,6 +200,14 @@ class _SettingsViewsState extends ConsumerState<SettingsViews> {
           description: l10n.keep_persona_on_new_chat_desc,
           value: settings.keepPersonaOnNewChat,
           onChanged: notifier.setKeepPersonaOnNewChat,
+        ),
+        _SectionActionButton(
+          icon: HugeIcons.strokeRoundedShieldKey,
+          label: l10n.tool_approvals,
+          keywords: [l10n.tool_approvals_desc, l10n.tool_always_allow],
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const ToolApprovalsPage()),
+          ),
         ),
         _SectionActionButton(
           icon: HugeIcons.strokeRoundedSlidersHorizontal,

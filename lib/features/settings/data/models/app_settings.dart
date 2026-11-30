@@ -74,6 +74,10 @@ class AppSettings {
   /// Run `web.search` / `web.fetch` without asking first. Off by default;
   /// other tools still ask.
   final bool webToolsAutoApprove;
+
+  /// Tools (by exact name) the user chose to always allow: they run without
+  /// the approval prompt.
+  final List<String> alwaysAllowedTools;
   final ImageCompressionLevel imageCompressionLevel;
   final bool smartRepliesUsePersona;
   final bool keepPersonaOnNewChat;
@@ -157,6 +161,7 @@ class AppSettings {
     this.webSearchProvider = 'searxng',
     this.webSearchSearxngUrl = '',
     this.webToolsAutoApprove = false,
+    this.alwaysAllowedTools = const [],
     this.imageCompressionLevel = ImageCompressionLevel.medium,
     this.smartRepliesUsePersona = false,
     this.keepPersonaOnNewChat = false,
@@ -222,6 +227,7 @@ class AppSettings {
     String? webSearchProvider,
     String? webSearchSearxngUrl,
     bool? webToolsAutoApprove,
+    List<String>? alwaysAllowedTools,
     ImageCompressionLevel? imageCompressionLevel,
     bool? smartRepliesUsePersona,
     bool? keepPersonaOnNewChat,
@@ -306,6 +312,7 @@ class AppSettings {
       webSearchProvider: webSearchProvider ?? this.webSearchProvider,
       webSearchSearxngUrl: webSearchSearxngUrl ?? this.webSearchSearxngUrl,
       webToolsAutoApprove: webToolsAutoApprove ?? this.webToolsAutoApprove,
+      alwaysAllowedTools: alwaysAllowedTools ?? this.alwaysAllowedTools,
       imageCompressionLevel:
           imageCompressionLevel ?? this.imageCompressionLevel,
       smartRepliesUsePersona:
@@ -380,6 +387,7 @@ class AppSettings {
       'webSearchProvider': webSearchProvider,
       'webSearchSearxngUrl': webSearchSearxngUrl,
       'webToolsAutoApprove': webToolsAutoApprove,
+      'alwaysAllowedTools': alwaysAllowedTools,
       'imageCompressionLevel': imageCompressionLevel.name,
       'smartRepliesUsePersona': smartRepliesUsePersona,
       'keepPersonaOnNewChat': keepPersonaOnNewChat,
@@ -467,6 +475,9 @@ class AppSettings {
       webSearchProvider: map['webSearchProvider'] as String? ?? 'searxng',
       webSearchSearxngUrl: map['webSearchSearxngUrl'] as String? ?? '',
       webToolsAutoApprove: map['webToolsAutoApprove'] as bool? ?? false,
+      alwaysAllowedTools: [
+        ...?(map['alwaysAllowedTools'] as List?)?.whereType<String>(),
+      ],
       imageCompressionLevel: _parseImageCompressionLevel(
         map['imageCompressionLevel'],
       ),

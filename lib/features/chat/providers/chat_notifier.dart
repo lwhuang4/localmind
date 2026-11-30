@@ -2558,9 +2558,14 @@ class ChatNotifier extends Notifier<ChatState> {
         final loop = ToolExecutionLoop(
           adapter: createAdapterForServerType(session.server.type),
           registry: ref.read(toolRegistryProvider),
-          autoApprove: (call) =>
-              WebToolProvider.isWebTool(call.name) &&
-              ref.read(settingsProvider).webToolsAutoApprove,
+          // Read for each call, so a call queued behind one the user just
+          // allowed for good runs without asking too.
+          autoApprove: (call) {
+            final settings = ref.read(settingsProvider);
+            return settings.alwaysAllowedTools.contains(call.name) ||
+                (WebToolProvider.isWebTool(call.name) &&
+                    settings.webToolsAutoApprove);
+          },
           onRequestApproval: (call) async {
             if (!ref.mounted || session.cancelled) return false;
             final approval = PendingToolApproval(

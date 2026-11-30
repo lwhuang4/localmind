@@ -58,6 +58,7 @@ class DataBackupService {
     'webSearchProvider',
     'webSearchSearxngUrl',
     'webToolsAutoApprove',
+    'alwaysAllowedTools',
     'hideThinking',
     'toolActivity',
     'smartRepliesUsePersona',

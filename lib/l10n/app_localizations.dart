@@ -7401,6 +7401,48 @@ abstract class AppLocalizations {
   /// **'Always allow'**
   String get tool_always_allow;
 
+  /// Tool approval dialog: checkbox that adds the tool to the always-allowed list
+  ///
+  /// In en, this message translates to:
+  /// **'Always allow this tool (don\'t ask again)'**
+  String get tool_always_allow_checkbox;
+
+  /// Tool approval dialog: warning under the always-allow checkbox for tools that write, delete or send
+  ///
+  /// In en, this message translates to:
+  /// **'This tool can change data or send things on your behalf.'**
+  String get tool_always_allow_risky;
+
+  /// Settings: page listing tools that run without asking
+  ///
+  /// In en, this message translates to:
+  /// **'Tool approvals'**
+  String get tool_approvals;
+
+  /// Settings: description on the tool approvals page
+  ///
+  /// In en, this message translates to:
+  /// **'Tools you allowed with \"Always allow\" run without asking. Remove one to be asked again.'**
+  String get tool_approvals_desc;
+
+  /// Settings: tool approvals page with no tools
+  ///
+  /// In en, this message translates to:
+  /// **'No tools are always allowed. Tick \"Always allow this tool\" when a tool asks to run.'**
+  String get tool_approvals_empty;
+
+  /// Settings: remove every always-allowed tool
+  ///
+  /// In en, this message translates to:
+  /// **'Reset all'**
+  String get tool_approvals_reset;
+
+  /// Settings: tooltip of the remove button for one always-allowed tool
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {tool}'**
+  String tool_approvals_remove(String tool);
+
   /// Web search UI: attach_search_web
   ///
   /// In en, this message translates to:

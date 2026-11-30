@@ -166,6 +166,28 @@ class SettingsNotifier extends Notifier<AppSettings> {
       _update(state.copyWith(webSearchSearxngUrl: value.trim()));
   void setWebToolsAutoApprove(bool value) =>
       _update(state.copyWith(webToolsAutoApprove: value));
+
+  /// Runs [toolName] without asking from now on.
+  void allowToolAlways(String toolName) {
+    if (state.alwaysAllowedTools.contains(toolName)) return;
+    _update(
+      state.copyWith(
+        alwaysAllowedTools: [...state.alwaysAllowedTools, toolName],
+      ),
+    );
+  }
+
+  void removeAllowedTool(String toolName) => _update(
+    state.copyWith(
+      alwaysAllowedTools: [
+        for (final name in state.alwaysAllowedTools)
+          if (name != toolName) name,
+      ],
+    ),
+  );
+
+  void clearAllowedTools() =>
+      _update(state.copyWith(alwaysAllowedTools: const []));
   void setImageCompressionLevel(ImageCompressionLevel value) =>
       _update(state.copyWith(imageCompressionLevel: value));
   void setSmartRepliesUsePersona(bool value) =>

@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
@@ -19,7 +17,7 @@ import 'package:localmind/features/servers/providers/server_providers.dart';
 import 'package:localmind/features/tts/views/components/tts_player_bar.dart';
 import 'package:localmind/core/providers/app_providers.dart';
 import '../data/export_service.dart';
-import '../data/tools/web/web_tool_provider.dart';
+import 'components/tool_approval_dialog.dart';
 import '../providers/chat_providers.dart';
 import 'components/chat_auto_scroll_controller.dart';
 import 'components/notification_permission_banner.dart';
@@ -208,79 +206,29 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     PendingToolApproval approval,
   ) {
     setState(() => _isApprovalDialogOpen = true);
-    final l10n = AppLocalizations.of(context)!;
-    final isWebTool = WebToolProvider.isWebTool(approval.toolCall.name);
 
-    showShadDialog<_ToolApprovalChoice>(
+    showShadDialog<ToolApprovalResult>(
       context: context,
       barrierDismissible: false,
-      builder: (context) => ShadDialog.alert(
-        title: Text('${l10n.execute_tool_title}: ${approval.toolCall.name}?'),
-        description: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(l10n.execute_tool_request_desc),
-            const SizedBox(height: 8),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceContainer,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Text(
-                  const JsonEncoder.withIndent(
-                    '  ',
-                  ).convert(approval.toolCall.arguments),
-                  style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
-                ),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          ShadButton.outline(
-            child: Text(l10n.reject),
-            onPressed: () =>
-                Navigator.of(context).pop(_ToolApprovalChoice.reject),
-          ),
-          if (isWebTool)
-            ShadButton.secondary(
-              key: const ValueKey('tool_always_allow_button'),
-              child: Text(l10n.tool_always_allow),
-              onPressed: () =>
-                  Navigator.of(context).pop(_ToolApprovalChoice.alwaysAllow),
-            ),
-          ShadButton(
-            child: Text(l10n.approve),
-            onPressed: () =>
-                Navigator.of(context).pop(_ToolApprovalChoice.approve),
-          ),
-        ],
-      ),
+      builder: (context) => ToolApprovalDialog(call: approval.toolCall),
     ).then((value) {
       // `mounted` must guard every ref-touching branch here, not just the
       // setState — calling `ref.read` on a deactivated State throws
       // "Using 'ref' when a widget is about to or has been unmounted is unsafe".
       if (!mounted) return;
       setState(() => _isApprovalDialogOpen = false);
-      if (value == _ToolApprovalChoice.alwaysAllow) {
-        ref.read(settingsProvider.notifier).setWebToolsAutoApprove(true);
+      final approved = value?.approved ?? false;
+      // Saved before the call resumes, so calls queued behind this one for
+      // the same tool run without asking.
+      if (approved && value!.always) {
+        ref
+            .read(settingsProvider.notifier)
+            .allowToolAlways(approval.toolCall.name);
       }
-      ref
-          .read(chatProvider.notifier)
-          .approveTool(
-            value == _ToolApprovalChoice.approve ||
-                value == _ToolApprovalChoice.alwaysAllow,
-          );
+      ref.read(chatProvider.notifier).approveTool(approved);
     });
   }
 }
-
-enum _ToolApprovalChoice { reject, approve, alwaysAllow }
 
 class _ChatBody extends ConsumerWidget {
   const _ChatBody({

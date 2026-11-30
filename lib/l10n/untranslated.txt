@@ -161,7 +161,14 @@
     "onDeviceUnknownSizeHidden",
     "web_tools_auto_approve",
     "web_tools_auto_approve_desc",
-    "tool_always_allow"
+    "tool_always_allow",
+    "tool_always_allow_checkbox",
+    "tool_always_allow_risky",
+    "tool_approvals",
+    "tool_approvals_desc",
+    "tool_approvals_empty",
+    "tool_approvals_reset",
+    "tool_approvals_remove"
   ],
 
   "bn": [
@@ -330,7 +337,14 @@
     "onDeviceUnknownSizeHidden",
     "web_tools_auto_approve",
     "web_tools_auto_approve_desc",
-    "tool_always_allow"
+    "tool_always_allow",
+    "tool_always_allow_checkbox",
+    "tool_always_allow_risky",
+    "tool_approvals",
+    "tool_approvals_desc",
+    "tool_approvals_empty",
+    "tool_approvals_reset",
+    "tool_approvals_remove"
   ],
 
   "de": [
@@ -499,7 +513,14 @@
     "onDeviceUnknownSizeHidden",
     "web_tools_auto_approve",
     "web_tools_auto_approve_desc",
-    "tool_always_allow"
+    "tool_always_allow",
+    "tool_always_allow_checkbox",
+    "tool_always_allow_risky",
+    "tool_approvals",
+    "tool_approvals_desc",
+    "tool_approvals_empty",
+    "tool_approvals_reset",
+    "tool_approvals_remove"
   ],
 
   "es": [
@@ -668,7 +689,14 @@
     "onDeviceUnknownSizeHidden",
     "web_tools_auto_approve",
     "web_tools_auto_approve_desc",
-    "tool_always_allow"
+    "tool_always_allow",
+    "tool_always_allow_checkbox",
+    "tool_always_allow_risky",
+    "tool_approvals",
+    "tool_approvals_desc",
+    "tool_approvals_empty",
+    "tool_approvals_reset",
+    "tool_approvals_remove"
   ],
 
   "fr": [
@@ -837,7 +865,14 @@
     "onDeviceUnknownSizeHidden",
     "web_tools_auto_approve",
     "web_tools_auto_approve_desc",
-    "tool_always_allow"
+    "tool_always_allow",
+    "tool_always_allow_checkbox",
+    "tool_always_allow_risky",
+    "tool_approvals",
+    "tool_approvals_desc",
+    "tool_approvals_empty",
+    "tool_approvals_reset",
+    "tool_approvals_remove"
   ],
 
   "hi": [
@@ -1006,7 +1041,14 @@
     "onDeviceUnknownSizeHidden",
     "web_tools_auto_approve",
     "web_tools_auto_approve_desc",
-    "tool_always_allow"
+    "tool_always_allow",
+    "tool_always_allow_checkbox",
+    "tool_always_allow_risky",
+    "tool_approvals",
+    "tool_approvals_desc",
+    "tool_approvals_empty",
+    "tool_approvals_reset",
+    "tool_approvals_remove"
   ],
 
   "it": [
@@ -1175,7 +1217,14 @@
     "onDeviceUnknownSizeHidden",
     "web_tools_auto_approve",
     "web_tools_auto_approve_desc",
-    "tool_always_allow"
+    "tool_always_allow",
+    "tool_always_allow_checkbox",
+    "tool_always_allow_risky",
+    "tool_approvals",
+    "tool_approvals_desc",
+    "tool_approvals_empty",
+    "tool_approvals_reset",
+    "tool_approvals_remove"
   ],
 
   "ja": [
@@ -1344,7 +1393,14 @@
     "onDeviceUnknownSizeHidden",
     "web_tools_auto_approve",
     "web_tools_auto_approve_desc",
-    "tool_always_allow"
+    "tool_always_allow",
+    "tool_always_allow_checkbox",
+    "tool_always_allow_risky",
+    "tool_approvals",
+    "tool_approvals_desc",
+    "tool_approvals_empty",
+    "tool_approvals_reset",
+    "tool_approvals_remove"
   ],
 
   "ko": [
@@ -1499,7 +1555,14 @@
     "onDeviceUnknownSizeHidden",
     "web_tools_auto_approve",
     "web_tools_auto_approve_desc",
-    "tool_always_allow"
+    "tool_always_allow",
+    "tool_always_allow_checkbox",
+    "tool_always_allow_risky",
+    "tool_approvals",
+    "tool_approvals_desc",
+    "tool_approvals_empty",
+    "tool_approvals_reset",
+    "tool_approvals_remove"
   ],
 
   "pl": [
@@ -1524,7 +1587,14 @@
     "tool_results_count",
     "web_tools_auto_approve",
     "web_tools_auto_approve_desc",
-    "tool_always_allow"
+    "tool_always_allow",
+    "tool_always_allow_checkbox",
+    "tool_always_allow_risky",
+    "tool_approvals",
+    "tool_approvals_desc",
+    "tool_approvals_empty",
+    "tool_approvals_reset",
+    "tool_approvals_remove"
   ],
 
   "pt": [
@@ -1679,7 +1749,14 @@
     "onDeviceUnknownSizeHidden",
     "web_tools_auto_approve",
     "web_tools_auto_approve_desc",
-    "tool_always_allow"
+    "tool_always_allow",
+    "tool_always_allow_checkbox",
+    "tool_always_allow_risky",
+    "tool_approvals",
+    "tool_approvals_desc",
+    "tool_approvals_empty",
+    "tool_approvals_reset",
+    "tool_approvals_remove"
   ],
 
   "ro": [
@@ -1704,7 +1781,14 @@
     "tool_results_count",
     "web_tools_auto_approve",
     "web_tools_auto_approve_desc",
-    "tool_always_allow"
+    "tool_always_allow",
+    "tool_always_allow_checkbox",
+    "tool_always_allow_risky",
+    "tool_approvals",
+    "tool_approvals_desc",
+    "tool_approvals_empty",
+    "tool_approvals_reset",
+    "tool_approvals_remove"
   ],
 
   "ru": [
@@ -1873,7 +1957,14 @@
     "onDeviceUnknownSizeHidden",
     "web_tools_auto_approve",
     "web_tools_auto_approve_desc",
-    "tool_always_allow"
+    "tool_always_allow",
+    "tool_always_allow_checkbox",
+    "tool_always_allow_risky",
+    "tool_approvals",
+    "tool_approvals_desc",
+    "tool_approvals_empty",
+    "tool_approvals_reset",
+    "tool_approvals_remove"
   ],
 
   "tr": [
@@ -2042,7 +2133,14 @@
     "onDeviceUnknownSizeHidden",
     "web_tools_auto_approve",
     "web_tools_auto_approve_desc",
-    "tool_always_allow"
+    "tool_always_allow",
+    "tool_always_allow_checkbox",
+    "tool_always_allow_risky",
+    "tool_approvals",
+    "tool_approvals_desc",
+    "tool_approvals_empty",
+    "tool_approvals_reset",
+    "tool_approvals_remove"
   ],
 
   "vi": [
@@ -2067,7 +2165,14 @@
     "tool_results_count",
     "web_tools_auto_approve",
     "web_tools_auto_approve_desc",
-    "tool_always_allow"
+    "tool_always_allow",
+    "tool_always_allow_checkbox",
+    "tool_always_allow_risky",
+    "tool_approvals",
+    "tool_approvals_desc",
+    "tool_approvals_empty",
+    "tool_approvals_reset",
+    "tool_approvals_remove"
   ],
 
   "zh": [
@@ -2236,7 +2341,14 @@
     "onDeviceUnknownSizeHidden",
     "web_tools_auto_approve",
     "web_tools_auto_approve_desc",
-    "tool_always_allow"
+    "tool_always_allow",
+    "tool_always_allow_checkbox",
+    "tool_always_allow_risky",
+    "tool_approvals",
+    "tool_approvals_desc",
+    "tool_approvals_empty",
+    "tool_approvals_reset",
+    "tool_approvals_remove"
   ],
 
   "zh_TW": [
@@ -2405,6 +2517,13 @@
     "onDeviceUnknownSizeHidden",
     "web_tools_auto_approve",
     "web_tools_auto_approve_desc",
-    "tool_always_allow"
+    "tool_always_allow",
+    "tool_always_allow_checkbox",
+    "tool_always_allow_risky",
+    "tool_approvals",
+    "tool_approvals_desc",
+    "tool_approvals_empty",
+    "tool_approvals_reset",
+    "tool_approvals_remove"
   ]
 }

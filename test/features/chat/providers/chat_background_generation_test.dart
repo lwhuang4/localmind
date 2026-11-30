@@ -231,6 +231,54 @@ void main() {
     },
   );
 
+  test('an always-allowed tool runs without asking until removed', () async {
+    await notifier.loadConversation(_conversationA);
+    mcpTools.enabled = true;
+    container.read(chatMcpConfigProvider.notifier).setEnabled(true);
+    await notifier.sendMessage('Check my calendar.');
+    await _pump();
+
+    void emitCall(int n) => chatService.controllers.last.add(
+      ChatResponse(
+        type: ChatResponseType.toolCall,
+        toolCall: ToolCallData(tool: 'lookup', arguments: {'n': n}),
+      ),
+    );
+
+    // Two calls; the user approves the first with the box ticked, which
+    // the chat screen turns into allowToolAlways + approveTool(true).
+    emitCall(1);
+    emitCall(2);
+    await chatService.finish();
+    await _pump();
+    expect(container.read(chatProvider).pendingToolApproval, isNotNull);
+    container.read(settingsProvider.notifier).allowToolAlways('lookup');
+    notifier.approveTool(true);
+    await _pump();
+    await _pump();
+    // The queued second call ran without a prompt.
+    expect(mcpTools.executed, ['lookup', 'lookup']);
+    expect(container.read(chatProvider).pendingToolApproval, isNull);
+
+    // The next round's call runs without asking.
+    emitCall(3);
+    await chatService.finish();
+    await _pump();
+    await _pump();
+    expect(mcpTools.executed, hasLength(3));
+    expect(container.read(chatProvider).pendingToolApproval, isNull);
+
+    // Removed in Settings: asked again.
+    container.read(settingsProvider.notifier).removeAllowedTool('lookup');
+    emitCall(4);
+    await chatService.finish();
+    await _pump();
+    expect(container.read(chatProvider).pendingToolApproval, isNotNull);
+    expect(mcpTools.executed, hasLength(3));
+    notifier.approveTool(false);
+    await _pump();
+  });
+
   test('a reply that searched and read pages ends with its sources', () async {
     await notifier.loadConversation(_conversationA);
     mcpTools

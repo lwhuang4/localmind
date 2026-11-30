@@ -4110,6 +4110,33 @@ class AppLocalizationsPl extends AppLocalizations {
   String get tool_always_allow => 'Always allow';
 
   @override
+  String get tool_always_allow_checkbox =>
+      'Always allow this tool (don\'t ask again)';
+
+  @override
+  String get tool_always_allow_risky =>
+      'This tool can change data or send things on your behalf.';
+
+  @override
+  String get tool_approvals => 'Tool approvals';
+
+  @override
+  String get tool_approvals_desc =>
+      'Tools you allowed with \"Always allow\" run without asking. Remove one to be asked again.';
+
+  @override
+  String get tool_approvals_empty =>
+      'No tools are always allowed. Tick \"Always allow this tool\" when a tool asks to run.';
+
+  @override
+  String get tool_approvals_reset => 'Reset all';
+
+  @override
+  String tool_approvals_remove(String tool) {
+    return 'Remove $tool';
+  }
+
+  @override
   String get attach_search_web => 'Szukaj w sieci';
 
   @override
