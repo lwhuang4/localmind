@@ -27,8 +27,10 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "pro.momin.localmind"
+        // Liwei's fork: its own id and name, so it installs beside the Play
+        // Store app without sharing its data.
+        applicationId = "pro.momin.localmind.liwei"
+        manifestPlaceholders["appLabel"] = "LocalMind (Liwei)"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = 26
