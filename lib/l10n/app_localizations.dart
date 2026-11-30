@@ -1545,6 +1545,18 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{searched} other{searched {count}×}}'**
   String tool_summary_searched(int count);
 
+  /// Compact tool line: number of picture searches
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{searched pictures} other{searched pictures {count}×}}'**
+  String tool_summary_pictures(int count);
+
+  /// Compact tool line: a picture search is running
+  ///
+  /// In en, this message translates to:
+  /// **'finding pictures…'**
+  String get tool_summary_finding_pictures;
+
   /// Compact tool line: number of pages fetched
   ///
   /// In en, this message translates to:

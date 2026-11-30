@@ -5,7 +5,9 @@ import 'package:localmind/features/chat/data/models/message.dart';
 import 'package:localmind/features/chat/utils/tool_result_format.dart';
 import 'package:localmind/l10n/app_localizations.dart';
 
+import 'package:localmind/features/chat/data/tools/web/web_sources.dart';
 import '../markdown/themed_gpt_markdown.dart';
+import '../markdown/web_image.dart';
 
 /// A tool result in the chat: a one-line card with the tool's name and a
 /// short summary that expands to the readable result (search results as
@@ -34,6 +36,10 @@ class _ToolBubbleState extends State<ToolBubble> {
     final muted = isDark ? AppColors.darkMutedText : AppColors.lightMutedText;
     final content = widget.message.content;
     final results = parseSearchResults(content);
+    final images = [
+      for (final source in parseSourceLines(content))
+        if (source.isImage) source,
+    ];
     final summary = results != null
         ? l10n.tool_results_count(results.length)
         : content.replaceAll(RegExp(r'\s+'), ' ').trim();
@@ -107,7 +113,12 @@ class _ToolBubbleState extends State<ToolBubble> {
                 ),
               ),
             ),
-            if (_expanded)
+            if (_expanded && images.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                child: WebImageGrid(images: images, tileSize: 80),
+              )
+            else if (_expanded)
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
                 child: ThemedGptMarkdown(

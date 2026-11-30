@@ -803,6 +803,20 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
+  String tool_summary_pictures(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'searched pictures $count×',
+      one: 'searched pictures',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get tool_summary_finding_pictures => 'finding pictures…';
+
+  @override
   String tool_summary_read(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

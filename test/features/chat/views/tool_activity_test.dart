@@ -236,6 +236,22 @@ void main() {
     expect(find.textContaining('1 failed'), findsOneWidget);
   });
 
+  testWidgets('a picture search reads as such in the compact line', (
+    tester,
+  ) async {
+    final messages = [
+      ..._searchThenRead().take(1),
+      _assistant(
+        'p1',
+        'Here.',
+        parent: 'u',
+        events: _call('r1', 'web.images', 1),
+      ),
+    ];
+    await _pump(tester, ToolActivityMode.compact, messages);
+    expect(find.text('Searched pictures · 0.6 s'), findsOneWidget);
+  });
+
   test('layoutToolTurns ties the rounds of one reply together', () {
     final slots = layoutToolTurns(_searchThenRead());
     expect(slots.keys, ['a1', 'a2', 'a3']);

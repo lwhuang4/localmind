@@ -22,16 +22,28 @@ class WebSearchResult {
     required this.title,
     required this.url,
     this.snippet = '',
+    this.imageUrl,
+    this.thumbnailUrl,
   });
 
   final String title;
+
+  /// The page the result (or the picture) is on.
   final String url;
   final String snippet;
+
+  /// For a picture result: the picture itself and a small preview.
+  final String? imageUrl;
+  final String? thumbnailUrl;
+
+  bool get isImage => imageUrl != null;
 
   Map<String, dynamic> toJson() => {
     'title': title,
     'url': url,
     if (snippet.isNotEmpty) 'snippet': snippet,
+    'img_src': ?imageUrl,
+    'thumbnail_src': ?thumbnailUrl,
   };
 }
 
@@ -46,6 +58,26 @@ class WebSearchException implements Exception {
 /// One search backend.
 abstract class WebSearchClient {
   Future<List<WebSearchResult>> search(String query, {int count = 5});
+}
+
+/// A backend that can also search for pictures.
+abstract class WebImageSearchClient implements WebSearchClient {
+  Future<List<WebSearchResult>> searchImages(String query, {int count = 6});
+}
+
+/// SearXNG rewrites picture results' text to
+/// `Image: ![title](thumb) full size: <link>`; that belongs in the image
+/// fields, not in a snippet.
+final _imageMarkdown = RegExp(
+  r'(?:Image:\s*)?!\[[^\]]*\]\([^)\s]*\)(?:\s*full size:\s*\S+)?',
+);
+
+String? _httpUrl(Object? value) {
+  final text = value?.toString().trim() ?? '';
+  if (text.startsWith('//')) return 'https:$text';
+  return text.startsWith('http://') || text.startsWith('https://')
+      ? text
+      : null;
 }
 
 final _tagPattern = RegExp(r'<[^>]+>');
@@ -73,11 +105,19 @@ List<WebSearchResult> _results(
     if (item is! Map) continue;
     final url = item['url']?.toString() ?? '';
     if (!url.startsWith('http')) continue;
+    final image = _httpUrl(item['img_src']);
     results.add(
       WebSearchResult(
         title: _plain(item['title']).isEmpty ? url : _plain(item['title']),
         url: url,
-        snippet: _plain(item[snippetKey]),
+        snippet: image != null
+            ? ''
+            : _plain(item[snippetKey])
+                  .replaceAll(_imageMarkdown, '')
+                  .replaceAll(_spacePattern, ' ')
+                  .trim(),
+        imageUrl: image,
+        thumbnailUrl: image == null ? null : _httpUrl(item['thumbnail_src']),
       ),
     );
     if (results.length >= count) break;
@@ -104,14 +144,31 @@ Never _fail(DioException e, String provider) {
   );
 }
 
-class SearxngSearchClient implements WebSearchClient {
+class SearxngSearchClient implements WebImageSearchClient {
   SearxngSearchClient(this.baseUrl, {Dio? dio}) : _dio = dio ?? Dio();
 
   final String baseUrl;
   final Dio _dio;
 
   @override
-  Future<List<WebSearchResult>> search(String query, {int count = 5}) async {
+  Future<List<WebSearchResult>> search(String query, {int count = 5}) =>
+      _search(query, count: count);
+
+  /// `categories=images`: results carry `img_src` and `thumbnail_src`.
+  @override
+  Future<List<WebSearchResult>> searchImages(
+    String query, {
+    int count = 6,
+  }) async => [
+    for (final result in await _search(query, count: count, category: 'images'))
+      if (result.isImage) result,
+  ];
+
+  Future<List<WebSearchResult>> _search(
+    String query, {
+    required int count,
+    String? category,
+  }) async {
     final base = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
     if (base.isEmpty) {
       throw const WebSearchException('No SearXNG URL is set.');
@@ -119,7 +176,11 @@ class SearxngSearchClient implements WebSearchClient {
     try {
       final response = await _dio.get<Object?>(
         '$base/search',
-        queryParameters: {'q': query, 'format': 'json'},
+        queryParameters: {
+          'q': query,
+          'format': 'json',
+          'categories': ?category,
+        },
         options: Options(responseType: ResponseType.json),
       );
       final data = response.data;
@@ -142,7 +203,7 @@ class SearxngSearchClient implements WebSearchClient {
   }
 }
 
-class BraveSearchClient implements WebSearchClient {
+class BraveSearchClient implements WebImageSearchClient {
   BraveSearchClient(this.apiKey, {Dio? dio}) : _dio = dio ?? Dio();
 
   final String apiKey;
@@ -167,6 +228,45 @@ class BraveSearchClient implements WebSearchClient {
       return _results(
         web is Map ? web['results'] : null,
         snippetKey: 'description',
+        count: count,
+      );
+    } on DioException catch (e) {
+      _fail(e, 'Brave Search');
+    }
+  }
+
+  @override
+  Future<List<WebSearchResult>> searchImages(
+    String query, {
+    int count = 6,
+  }) async {
+    try {
+      final response = await _dio.get<Object?>(
+        'https://api.search.brave.com/res/v1/images/search',
+        queryParameters: {'q': query, 'count': count},
+        options: Options(
+          headers: {
+            'Accept': 'application/json',
+            'X-Subscription-Token': apiKey,
+          },
+          responseType: ResponseType.json,
+        ),
+      );
+      final data = response.data;
+      final list = data is Map ? data['results'] : null;
+      if (list is! List) return const [];
+      return _results(
+        [
+          for (final item in list)
+            if (item is Map)
+              {
+                'title': item['title'],
+                'url': item['url'],
+                'img_src': (item['properties'] as Map?)?['url'],
+                'thumbnail_src': (item['thumbnail'] as Map?)?['src'],
+              },
+        ],
+        snippetKey: 'none',
         count: count,
       );
     } on DioException catch (e) {

@@ -1,10 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:localmind/features/chat/views/components/chat_bubble/markdown/themed_gpt_markdown.dart';
+import 'package:localmind/features/chat/views/components/chat_bubble/markdown/web_image.dart';
 
 void main() {
-  testWidgets('renders Markdown image URLs with NetworkImage', (tester) async {
+  testWidgets('loads Markdown image URLs through the safe web loader', (
+    tester,
+  ) async {
     const url = 'https://example.com/picture.png';
+    final asked = <String>[];
+    SafeNetworkImage.defaultLoader = (u) async {
+      asked.add(u);
+      throw StateError('offline');
+    };
+    addTearDown(() => SafeNetworkImage.defaultLoader = loadWebImage);
 
     await tester.pumpWidget(
       const MaterialApp(
@@ -17,12 +26,10 @@ void main() {
         ),
       ),
     );
+    await tester.pump();
 
-    final networkImages = tester
-        .widgetList<Image>(find.byType(Image))
-        .map((image) => image.image)
-        .whereType<NetworkImage>();
-    expect(networkImages.map((image) => image.url), contains(url));
+    expect(asked, [url]);
+    expect(find.byType(SafeNetworkImage), findsOneWidget);
   });
 
   testWidgets(

@@ -10,7 +10,8 @@ import 'tool_timeline.dart';
 
 /// "Searched 2× · read 2 pages · 2.4 s" for the calls of one reply.
 String summarizeToolCalls(List<GroupedToolCall> calls, AppLocalizations l10n) {
-  var searched = 0, read = 0, used = 0, failed = 0, declined = 0;
+  var searched = 0, pictures = 0, read = 0, used = 0, failed = 0;
+  var declined = 0;
   String? running;
   var totalMs = 0;
   for (final call in calls) {
@@ -19,6 +20,8 @@ String summarizeToolCalls(List<GroupedToolCall> calls, AppLocalizations l10n) {
       case ToolEventStatus.completed:
         if (call.toolName == WebToolProvider.searchTool) {
           searched++;
+        } else if (call.toolName == WebToolProvider.imagesTool) {
+          pictures++;
         } else if (call.toolName == WebToolProvider.fetchTool) {
           read++;
         } else {
@@ -33,6 +36,8 @@ String summarizeToolCalls(List<GroupedToolCall> calls, AppLocalizations l10n) {
           ToolEventStatus.running:
         running = call.toolName == WebToolProvider.searchTool
             ? l10n.tool_summary_searching
+            : call.toolName == WebToolProvider.imagesTool
+            ? l10n.tool_summary_finding_pictures
             : call.toolName == WebToolProvider.fetchTool
             ? l10n.tool_summary_reading
             : l10n.tool_summary_working;
@@ -40,6 +45,7 @@ String summarizeToolCalls(List<GroupedToolCall> calls, AppLocalizations l10n) {
   }
   final parts = [
     if (searched > 0) l10n.tool_summary_searched(searched),
+    if (pictures > 0) l10n.tool_summary_pictures(pictures),
     if (read > 0) l10n.tool_summary_read(read),
     if (used > 0) l10n.tool_summary_used(used),
     ?running,

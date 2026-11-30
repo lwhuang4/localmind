@@ -1,4 +1,3 @@
-import 'package:hugeicons/hugeicons.dart';
 import 'package:flutter/material.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
 import 'package:localmind/core/theme/colors.dart';
@@ -12,6 +11,7 @@ import 'package:localmind/l10n/app_localizations.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'markdown_code_block.dart';
 import 'markdown_table.dart';
+import 'web_image.dart';
 
 class ThemedGptMarkdown extends StatelessWidget {
   const ThemedGptMarkdown({
@@ -193,33 +193,7 @@ class ThemedGptMarkdown extends StatelessWidget {
     if (_isAudioUrl(url)) {
       return AudioPlayerWidget(source: url, height: 56);
     }
-    return SizedBox(
-      width: width,
-      height: height,
-      child: Image(
-        image: NetworkImage(url),
-        loadingBuilder: (context, child, loadingProgress) {
-          if (loadingProgress == null) return child;
-          return Center(
-            child: CircularProgressIndicator(
-              value: loadingProgress.expectedTotalBytes != null
-                  ? loadingProgress.cumulativeBytesLoaded /
-                        loadingProgress.expectedTotalBytes!
-                  : null,
-            ),
-          );
-        },
-        errorBuilder: (context, error, stackTrace) => Container(
-          color: Colors.grey[800],
-          child: const Center(
-            child: HugeIcon(
-              icon: HugeIcons.strokeRoundedImageNotFound01,
-              color: Colors.white54,
-            ),
-          ),
-        ),
-      ),
-    );
+    return MarkdownWebImage(url: url, width: width, height: height);
   }
 }
 

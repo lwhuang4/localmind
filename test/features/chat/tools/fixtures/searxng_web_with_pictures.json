@@ -1,0 +1,47 @@
+{
+  "query": "apple watch sleep app screenshot",
+  "results": [
+    {
+      "title": "Set up sleep schedules on Apple Watch - Appl…",
+      "url": "https://support.apple.com/en-ca/guide/watch/apd830528336/watchos",
+      "img_src": "https://help.apple.com/assets/66EB570C5CD5ADE4100A0BB8/66EB5721582E0507800DC162/en_US/d192d1a0f052dad7fb4a150c37f3044e.png",
+      "thumbnail_src": "https://ts2.mm.bing.net/th?id=OIP.0ZLRoPBS2tf7ShUMN_METgAAAA&pid=15.1",
+      "engine": "bing images",
+      "resolution": "440×488",
+      "img_format": "PNG",
+      "content": "Image: ![Set up sleep schedules on Apple Watch - Appl…](https://ts2.mm.bing.net/th?id=OIP.0ZLRoPBS2tf7ShUMN_METgAAAA&pid=15.1) full size: https://help.apple.com/assets/66EB570C5CD5ADE4100A0BB8/66EB5721582E0507800DC162/en_US/d192d1a0f052dad7fb4a150c37f3044e.png (440x488) · Set up sleep schedules on Apple Watch - Apple Support (CA)",
+      "category": "images",
+      "template": "images.html"
+    },
+    {
+      "title": "How to set up Apple Watch the right way",
+      "url": "https://www.cultofmac.com/how-to/set-up-apple-watch",
+      "img_src": "https://www.cultofmac.com/wp-content/uploads/2024/12/Apple-Watch-Sleep-Score.jpg",
+      "thumbnail_src": "https://ts4.mm.bing.net/th?id=OIP.bnxG-0h-OyeI0vlZM3nR1QHaHk&pid=15.1",
+      "engine": "bing images",
+      "resolution": "2700×2760",
+      "img_format": "JPG",
+      "content": "Image: ![How to set up Apple Watch the right way](https://ts4.mm.bing.net/th?id=OIP.bnxG-0h-OyeI0vlZM3nR1QHaHk&pid=15.1) full size: https://www.cultofmac.com/wp-content/uploads/2024/12/Apple-Watch-Sleep-Score.jpg (2700x2760)",
+      "category": "images",
+      "template": "images.html"
+    },
+    {
+      "title": "Apple",
+      "url": "https://www.apple.com/",
+      "img_src": "",
+      "engine": "bing",
+      "content": "Discover the innovative world of Apple and shop everything iPhone, iPad, Apple Watch, Mac, and Apple TV, plus explore …",
+      "category": "general",
+      "template": "default.html"
+    },
+    {
+      "title": "Apple Store Online",
+      "url": "https://www.apple.com/store",
+      "img_src": "",
+      "engine": "bing",
+      "content": "NEW iPhone 18 Pro From $1199 or $49.95/mo. for 24 mo. ∆ Lease from $34.99/mo. for 24 mo. with Apple Upgrade §",
+      "category": "general",
+      "template": "default.html"
+    }
+  ]
+}

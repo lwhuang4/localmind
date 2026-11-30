@@ -20,6 +20,15 @@ class WebSource {
   /// Read in full with `web.fetch`, not just listed by a search.
   final bool fetched;
 
+  /// For a picture result (`web.images`, or a picture among `web.search`
+  /// results): the picture and its small preview.
+  String? get imageUrl => _field(snippet, 'image');
+  String? get thumbnailUrl => _field(snippet, 'thumbnail');
+  bool get isImage => imageUrl != null;
+
+  static String? _field(String snippet, String name) =>
+      RegExp('(?:^| — )$name: (https?://\\S+)').firstMatch(snippet)?[1];
+
   String get domain {
     final host = Uri.tryParse(url)?.host ?? '';
     return host.startsWith('www.') ? host.substring(4) : host;
@@ -65,6 +74,20 @@ String formatSourceLine(int number, String title, String url, [String? note]) {
   return '[$number] ${clean.isEmpty ? url : clean} — $url'
       '${extra.isEmpty ? '' : ' — $extra'}';
 }
+
+/// `[n] title — page — image: link — thumbnail: link` for a picture.
+String formatImageLine(
+  int number,
+  String title,
+  String page,
+  String image, [
+  String? thumbnail,
+]) => formatSourceLine(
+  number,
+  title,
+  page,
+  'image: $image${thumbnail == null ? '' : ' — thumbnail: $thumbnail'}',
+);
 
 /// The numbered sources in a tool output, in order.
 List<WebSource> parseSourceLines(String output, {bool fetched = false}) => [
@@ -116,7 +139,8 @@ List<WebSource> parseWebContextSources(String context) {
     if (event.toolName == WebToolProvider.fetchTool) {
       final first = result.split('\n').first;
       fetched.addAll(parseSourceLines(first, fetched: true).take(1));
-    } else if (event.toolName == WebToolProvider.searchTool) {
+    } else if (event.toolName == WebToolProvider.searchTool ||
+        event.toolName == WebToolProvider.imagesTool) {
       searched.addAll(parseSourceLines(result));
     }
   }
@@ -234,9 +258,11 @@ String? buildSourcedAnswer({
       final numbers = <int>{
         for (final n in match[1]!.split(',')) ?renumber[int.parse(n.trim())],
       }.toList()..sort();
-      return numbers.map((n) => '[$n]').join();
+      // A marker with no source leaves a placeholder, removed below with
+      // the space before it.
+      return numbers.isEmpty ? '\u0000' : numbers.map((n) => '[$n]').join();
     }),
-  ).replaceAllMapped(RegExp(r'[ \t]+([.,;:!?])'), (m) => m[1]!);
+  ).replaceAll(RegExp('[ \t]*\u0000'), '');
   final footer = sourcesFooter(body, [
     for (var i = 0; i < picked.length; i++)
       WebSource(
@@ -316,4 +342,26 @@ Map<String, String> footerSourceLinks(String content) {
     for (final match in _footerLine.allMatches(content, start))
       match[1]!: match[2]!,
   };
+}
+
+/// The pictures web tools found in [events], by picture and preview link,
+/// so a reply can show the preview inline, the picture full screen and the
+/// page on long-press.
+Map<String, WebSource> webImagesFromEvents(List<ToolEvent>? events) {
+  final images = <String, WebSource>{};
+  for (final event in events ?? const <ToolEvent>[]) {
+    if (event.status != ToolEventStatus.completed ||
+        (event.toolName != WebToolProvider.searchTool &&
+            event.toolName != WebToolProvider.imagesTool)) {
+      continue;
+    }
+    for (final source in parseSourceLines(event.result ?? '')) {
+      if (!source.isImage) continue;
+      images.putIfAbsent(source.imageUrl!, () => source);
+      if (source.thumbnailUrl case final thumb?) {
+        images.putIfAbsent(thumb, () => source);
+      }
+    }
+  }
+  return images;
 }

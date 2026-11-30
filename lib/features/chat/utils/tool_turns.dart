@@ -8,6 +8,7 @@ class ToolTurnSlot {
     this.showActionBar = true,
     this.turnToolEvents,
     this.hideOwnToolEvents = false,
+    this.chainToolEvents,
   });
 
   /// False for a tool round that the model continues in a later message:
@@ -20,6 +21,10 @@ class ToolTurnSlot {
 
   /// True for later rounds, whose events are in [turnToolEvents].
   final bool hideOwnToolEvents;
+
+  /// Every tool event of the reply, on every message of it: what its
+  /// pictures and sources come from.
+  final List<ToolEvent>? chainToolEvents;
 }
 
 /// A reply that used tools is a chain of assistant messages: each tool
@@ -62,6 +67,7 @@ Map<String, ToolTurnSlot> layoutToolTurns(List<Message> timeline) {
         showActionBar: i == chain.length - 1,
         turnToolEvents: i == host ? events : null,
         hideOwnToolEvents: host >= 0 && i != host,
+        chainToolEvents: events,
       );
     }
   }

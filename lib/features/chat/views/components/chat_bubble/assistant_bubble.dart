@@ -13,6 +13,8 @@ import 'package:localmind/features/chat/views/components/message_variant_navigat
 import 'markdown/themed_gpt_markdown.dart';
 import 'package:localmind/features/chat/utils/tool_turns.dart';
 import 'package:localmind/features/settings/data/models/app_settings.dart';
+import 'package:localmind/features/chat/data/tools/web/web_sources.dart';
+import 'markdown/web_image.dart';
 import 'tool_bubble/tool_activity_line.dart';
 import 'tool_bubble/tool_timeline.dart';
 import 'chat_error_display.dart';
@@ -71,132 +73,155 @@ class AssistantBubble extends StatelessWidget {
         ImageGenerationFailure.fromCode(message.errorMessage) != null;
     final muted = isDark ? AppColors.darkMutedText : AppColors.lightMutedText;
 
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (message.reasoningContent != null &&
-              message.reasoningContent!.isNotEmpty)
-            ReasoningWidget(
-              reasoningContent: message.reasoningContent,
-              isStreaming: isStreaming,
-              hasMainContent: message.content.trim().isNotEmpty,
-            ),
-          if (isStreaming && message.content.isEmpty && message.isProcessing)
-            const ProcessingIndicator()
-          else if (isStreaming && message.content.isEmpty)
-            const TypingIndicator()
-          else if (isStreaming)
-            _StreamingContent(content: message.content, isDark: isDark)
-          else if (message.content.isEmpty &&
-              !imageOnly &&
-              !imageError &&
-              (message.reasoningContent?.isEmpty ?? true) &&
-              (message.toolEvents?.isEmpty ?? true))
-            Text(
-              AppLocalizations.of(context)!.no_response,
-              style: TextStyle(
-                fontSize: 14,
-                fontStyle: FontStyle.italic,
-                color: muted,
+    final webImages = webImagesFromEvents(
+      toolTurn.chainToolEvents ?? message.toolEvents,
+    );
+    // Pictures the tools found but the final answer doesn't show itself.
+    final unshownImages = toolTurn.showActionBar && !isStreaming
+        ? {
+            for (final image in webImages.values)
+              if (!message.content.contains('![')) image.imageUrl: image,
+          }.values.take(6).toList()
+        : const <WebSource>[];
+
+    return WebImageScope(
+      images: webImages,
+      child: Container(
+        width: double.infinity,
+        margin: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (message.reasoningContent != null &&
+                message.reasoningContent!.isNotEmpty)
+              ReasoningWidget(
+                reasoningContent: message.reasoningContent,
+                isStreaming: isStreaming,
+                hasMainContent: message.content.trim().isNotEmpty,
               ),
-            )
-          else if (message.content.trim().isNotEmpty)
-            MarkdownContent(content: message.content, isDark: isDark),
-          if (attachments.isNotEmpty)
-            AttachmentList(paths: attachments, isUser: false),
-          if (message.status == MessageStatus.error &&
-              message.errorMessage != null &&
-              message.errorMessage!.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.red.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.red.withValues(alpha: 0.2)),
+            if (isStreaming && message.content.isEmpty && message.isProcessing)
+              const ProcessingIndicator()
+            else if (isStreaming && message.content.isEmpty)
+              const TypingIndicator()
+            else if (isStreaming)
+              _StreamingContent(content: message.content, isDark: isDark)
+            else if (message.content.isEmpty &&
+                !imageOnly &&
+                !imageError &&
+                (message.reasoningContent?.isEmpty ?? true) &&
+                (message.toolEvents?.isEmpty ?? true))
+              Text(
+                AppLocalizations.of(context)!.no_response,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontStyle: FontStyle.italic,
+                  color: muted,
                 ),
-                child: ChatErrorDisplay(errorMessage: message.errorMessage!),
+              )
+            else if (message.content.trim().isNotEmpty)
+              MarkdownContent(content: message.content, isDark: isDark),
+            if (unshownImages.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: WebImageGrid(images: unshownImages),
               ),
-            ),
-          if (toolActivity == ToolActivityMode.full &&
-              (message.toolEvents?.isNotEmpty ?? false))
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: ToolTimeline(events: message.toolEvents!),
-            )
-          else if (toolActivity != ToolActivityMode.full &&
-              !toolTurn.hideOwnToolEvents &&
-              ((toolTurn.turnToolEvents ?? message.toolEvents)?.isNotEmpty ??
-                  false))
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: ToolActivityLine(
-                events: toolTurn.turnToolEvents ?? message.toolEvents!,
-                errorsOnly: toolActivity == ToolActivityMode.hidden,
-              ),
-            ),
-          if (isStreaming && message.content.isNotEmpty)
-            const Padding(
-              padding: EdgeInsets.only(top: 8),
-              child: _StreamingIndicator(),
-            ),
-          // The model name, time and generation stats live in the
-          // actions sheet ("more") rather than under every reply.
-          if (!isStreaming && toolTurn.showActionBar)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Row(
-                children: [
-                  Transform.translate(
-                    offset: const Offset(-10, 0),
-                    child: MessageActionBar(
-                      actions: MessageActions(
-                        content: imageOnly || imageError
-                            ? ''
-                            : message.content.isEmpty
-                            ? AppLocalizations.of(context)!.no_response
-                            : message.content,
-                        messageId: message.id,
-                        conversationId: message.conversationId,
-                        modelId: message.modelId,
-                        createdAt: message.createdAt,
-                        tokenCount: message.tokenCount,
-                        inputTokenCount: message.inputTokenCount,
-                        generationTimeMs: message.generationTimeMs,
-                        ttftMs: message.ttftMs,
-                        tokensPerSecond: message.tokensPerSecond,
-                        stopReason: message.stopReason,
-                        onCopy: onCopy,
-                        onRetry: onRetry,
-                        onDelete: onDelete,
-                        onEdit: imageOnly || imageError ? null : onEdit,
-                        onBranch: onBranch,
-                        onContinue: imageOnly || imageError ? null : onContinue,
-                        onSave: imageOnly || imageError || onSave == null
-                            ? null
-                            : () => onSave!(message),
-                        onShare: imageError ? null : onShare,
-                        onModelInfo: imageOnly || imageError
-                            ? null
-                            : onModelLongPress,
-                      ),
+            if (attachments.isNotEmpty)
+              AttachmentList(paths: attachments, isUser: false),
+            if (message.status == MessageStatus.error &&
+                message.errorMessage != null &&
+                message.errorMessage!.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.red.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: Colors.red.withValues(alpha: 0.2),
                     ),
                   ),
-                  const Spacer(),
-                  if (onCycleVariant != null)
-                    MessageVariantNavigator(
-                      message: message,
-                      allMessages: allMessages,
-                      onCycle: onCycleVariant!,
-                    ),
-                ],
+                  child: ChatErrorDisplay(errorMessage: message.errorMessage!),
+                ),
               ),
-            ),
-        ],
+            if (toolActivity == ToolActivityMode.full &&
+                (message.toolEvents?.isNotEmpty ?? false))
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: ToolTimeline(events: message.toolEvents!),
+              )
+            else if (toolActivity != ToolActivityMode.full &&
+                !toolTurn.hideOwnToolEvents &&
+                ((toolTurn.turnToolEvents ?? message.toolEvents)?.isNotEmpty ??
+                    false))
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: ToolActivityLine(
+                  events: toolTurn.turnToolEvents ?? message.toolEvents!,
+                  errorsOnly: toolActivity == ToolActivityMode.hidden,
+                ),
+              ),
+            if (isStreaming && message.content.isNotEmpty)
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: _StreamingIndicator(),
+              ),
+            // The model name, time and generation stats live in the
+            // actions sheet ("more") rather than under every reply.
+            if (!isStreaming && toolTurn.showActionBar)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Row(
+                  children: [
+                    Transform.translate(
+                      offset: const Offset(-10, 0),
+                      child: MessageActionBar(
+                        actions: MessageActions(
+                          content: imageOnly || imageError
+                              ? ''
+                              : message.content.isEmpty
+                              ? AppLocalizations.of(context)!.no_response
+                              : message.content,
+                          messageId: message.id,
+                          conversationId: message.conversationId,
+                          modelId: message.modelId,
+                          createdAt: message.createdAt,
+                          tokenCount: message.tokenCount,
+                          inputTokenCount: message.inputTokenCount,
+                          generationTimeMs: message.generationTimeMs,
+                          ttftMs: message.ttftMs,
+                          tokensPerSecond: message.tokensPerSecond,
+                          stopReason: message.stopReason,
+                          onCopy: onCopy,
+                          onRetry: onRetry,
+                          onDelete: onDelete,
+                          onEdit: imageOnly || imageError ? null : onEdit,
+                          onBranch: onBranch,
+                          onContinue: imageOnly || imageError
+                              ? null
+                              : onContinue,
+                          onSave: imageOnly || imageError || onSave == null
+                              ? null
+                              : () => onSave!(message),
+                          onShare: imageError ? null : onShare,
+                          onModelInfo: imageOnly || imageError
+                              ? null
+                              : onModelLongPress,
+                        ),
+                      ),
+                    ),
+                    const Spacer(),
+                    if (onCycleVariant != null)
+                      MessageVariantNavigator(
+                        message: message,
+                        allMessages: allMessages,
+                        onCycle: onCycleVariant!,
+                      ),
+                  ],
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

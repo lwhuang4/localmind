@@ -4,7 +4,9 @@ import 'package:localmind/core/theme/colors.dart';
 import 'package:localmind/features/chat/data/tools/tool_event.dart';
 import 'package:localmind/features/chat/data/tools/tool_definition.dart';
 import 'package:localmind/features/chat/data/models/grouped_tool_call.dart';
+import 'package:localmind/features/chat/data/tools/web/web_sources.dart';
 import 'package:localmind/features/chat/utils/tool_result_format.dart';
+import '../markdown/web_image.dart';
 import 'package:localmind/l10n/app_localizations.dart';
 import 'tool_inline_badge.dart';
 
@@ -267,17 +269,23 @@ class _ToolRowWidgetState extends State<ToolRowWidget> {
                         ),
                       ),
                       const SizedBox(height: 2),
-                      Text(
-                        toolResultMarkdown(call.result!),
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          color: isDark
-                              ? const Color(0xFFF8FAFC)
-                              : const Color(0xFF0F172A),
-                          fontFamily: 'monospace',
-                          height: 1.3,
+                      if (_images(call.result!) case final images?)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: WebImageGrid(images: images, tileSize: 72),
+                        )
+                      else
+                        Text(
+                          toolResultMarkdown(call.result!),
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            color: isDark
+                                ? const Color(0xFFF8FAFC)
+                                : const Color(0xFF0F172A),
+                            fontFamily: 'monospace',
+                            height: 1.3,
+                          ),
                         ),
-                      ),
                     ],
                     if (call.error != null && call.error!.isNotEmpty) ...[
                       if (call.arguments != null && call.arguments!.isNotEmpty)
@@ -314,6 +322,15 @@ class _ToolRowWidgetState extends State<ToolRowWidget> {
       ),
     );
   }
+}
+
+/// Picture results in a tool's output, or null when it has none.
+List<WebSource>? _images(String output) {
+  final images = [
+    for (final source in parseSourceLines(output))
+      if (source.isImage) source,
+  ];
+  return images.isEmpty ? null : images;
 }
 
 class _AnimatedRunningIcon extends StatefulWidget {

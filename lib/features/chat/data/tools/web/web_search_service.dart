@@ -96,6 +96,29 @@ class WebSearchService {
     );
   }
 
+  /// Whether the provider can search for pictures (SearXNG, Brave).
+  bool get supportsImages =>
+      _client is WebImageSearchClient ||
+      (_client == null && kind != WebSearchProviderKind.tavily);
+
+  Future<List<WebSearchResult>> searchImages(
+    String query, {
+    int count = 6,
+  }) async {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) {
+      throw const WebSearchException('The search query is empty.');
+    }
+    final client = await _resolveClient();
+    if (client is! WebImageSearchClient) {
+      throw WebSearchException('${providerLabel(kind)} has no picture search.');
+    }
+    return client.searchImages(
+      trimmed.length > 300 ? trimmed.substring(0, 300) : trimmed,
+      count: count.clamp(1, 10),
+    );
+  }
+
   Future<WebPage> fetch(String url, {int maxChars = 6000}) =>
       fetcher.fetch(url, maxChars: maxChars);
 
