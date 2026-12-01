@@ -108,6 +108,8 @@ dependencies:
   google_mlkit_text_recognition: ^1.0.3
   google_mlkit_image_labeling: ^1.0.3
   html: ^0.15.7
+  webview_flutter: ^4.14.1
+  webview_flutter_android: ^4.14.1
 
 dev_dependencies:
   flutter_test:

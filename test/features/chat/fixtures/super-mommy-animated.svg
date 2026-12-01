@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="400" height="300" role="img" aria-labelledby="t">
+  <title id="t">Super Mommy (animated)</title>
+  <defs>
+    <linearGradient id="night" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1B1F4B"/>
+      <stop offset="100%" stop-color="#4A3B8F"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#FFD84D"/>
+      <stop offset="50%" stop-color="#FFFFFF">
+        <animate attributeName="offset" values="0;1;0" dur="3s" repeatCount="indefinite"/>
+      </stop>
+      <stop offset="100%" stop-color="#FFD84D"/>
+    </linearGradient>
+  </defs>
+  <style>
+    .rocket { animation: bob 1.6s ease-in-out infinite; transform-origin: 200px 160px; }
+    .heart { animation: beat 0.9s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+    .heart.b { animation-delay: 0.3s; }
+    @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-12px); } }
+    @keyframes beat { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.3); } }
+  </style>
+
+  <rect width="400" height="300" fill="url(#night)"/>
+
+  <!-- Twinkling stars -->
+  <g fill="#FFF">
+    <circle cx="40" cy="40" r="2.5"><animate attributeName="opacity" values="1;0.2;1" dur="1.4s" repeatCount="indefinite"/></circle>
+    <circle cx="120" cy="25" r="2"><animate attributeName="opacity" values="0.3;1;0.3" dur="2s" repeatCount="indefinite"/></circle>
+    <circle cx="330" cy="50" r="3"><animate attributeName="opacity" values="1;0.1;1" dur="1.1s" repeatCount="indefinite"/></circle>
+    <circle cx="370" cy="120" r="2"><animate attributeName="opacity" values="0.2;1;0.2" dur="1.7s" repeatCount="indefinite"/></circle>
+  </g>
+
+  <!-- Rocket with exhaust puffs -->
+  <g class="rocket">
+    <circle cx="200" cy="232" r="8" fill="#FFB347">
+      <animate attributeName="r" values="4;12;4" dur="0.8s" repeatCount="indefinite"/>
+      <animate attributeName="opacity" values="1;0;1" dur="0.8s" repeatCount="indefinite"/>
+    </circle>
+    <path d="M200 90 C225 120 228 180 220 215 L180 215 C172 180 175 120 200 90 Z" fill="#E53935"/>
+    <circle cx="200" cy="150" r="13" fill="#B3E5FC" stroke="#FFF" stroke-width="3"/>
+    <!-- Cape flutter -->
+    <path d="M180 175 Q150 200 140 235 L180 212 Z" fill="#8E24AA">
+      <animateTransform attributeName="transform" type="rotate" values="0 180 175;-12 180 175;0 180 175" dur="0.7s" repeatCount="indefinite"/>
+    </path>
+  </g>
+
+  <!-- Beating hearts -->
+  <path class="heart" d="M80 200 c-10 -14 -30 -4 -20 12 l20 18 l20 -18 c10 -16 -10 -26 -20 -12 Z" fill="#FF4F81"/>
+  <path class="heart b" d="M320 200 c-10 -14 -30 -4 -20 12 l20 18 l20 -18 c10 -16 -10 -26 -20 -12 Z" fill="#FF4F81"/>
+
+  <!-- Title with a shine -->
+  <text x="200" y="285" text-anchor="middle" font-family="sans-serif" font-size="28" font-weight="bold" fill="url(#shine)">Super Mommy</text>
+</svg>

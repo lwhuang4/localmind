@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:localmind/features/chat/data/tools/web/web_sources.dart';
+import 'package:localmind/features/chat/views/components/chat_bubble/markdown/animated_svg_view.dart';
 import 'package:localmind/features/chat/views/components/chat_bubble/markdown/svg_preview.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -203,6 +204,15 @@ class _SafeNetworkImageState extends State<SafeNetworkImage> {
         final svg = _svgFor(bytes);
         if (svg != null) {
           if (!svg.ok) return placeholder(_Fallback(alt: widget.alt));
+          if (svg.animated) {
+            return AnimatedSvgView(
+              key: const ValueKey('web_image_loaded'),
+              svg: svg,
+              width: widget.width,
+              height: widget.height,
+              maxHeight: widget.height ?? 320,
+            );
+          }
           return SafeSvg(
             key: const ValueKey('web_image_loaded'),
             svg: svg.svg!,

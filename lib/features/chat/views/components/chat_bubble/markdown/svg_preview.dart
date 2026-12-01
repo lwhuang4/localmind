@@ -10,6 +10,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:localmind/core/services/share_service.dart';
 import 'package:localmind/core/utils/safe_file_picker.dart';
+import 'package:localmind/features/chat/views/components/chat_bubble/markdown/animated_svg_view.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:xml/xml.dart';
 
@@ -21,7 +22,13 @@ const svgMaxElements = 5000;
 
 /// The result of [sanitizeSvg]: [svg] when it can be shown, [error] when not.
 class SanitizedSvg {
-  const SanitizedSvg._({this.svg, this.error, this.removed = 0, this.title});
+  const SanitizedSvg._({
+    this.svg,
+    this.error,
+    this.removed = 0,
+    this.title,
+    this.animatedSvg,
+  });
 
   final String? svg;
   final String? error;
@@ -32,8 +39,43 @@ class SanitizedSvg {
   /// The SVG's `<title>`, for file names.
   final String? title;
 
+  /// The same picture with its SMIL/CSS animations kept, for the sandboxed
+  /// web view; null when it doesn't animate. [svg] is its still frame.
+  final String? animatedSvg;
+
   bool get ok => svg != null;
+  bool get animated => animatedSvg != null;
+
+  SanitizedSvg _withAnimated(String? animated) => SanitizedSvg._(
+    svg: svg,
+    error: error,
+    removed: removed,
+    title: title,
+    animatedSvg: animated,
+  );
 }
+
+/// SMIL animation elements; kept only in [SanitizedSvg.animatedSvg].
+const _animationElements = {
+  'set',
+  'animate',
+  'animatemotion',
+  'animatetransform',
+  'animatecolor',
+};
+
+final _cssAnimation = RegExp(
+  r'@keyframes|animation(-name)?\s*:',
+  caseSensitive: false,
+);
+final _smilAnimation = RegExp(
+  r'<(set|animate|animateMotion|animateTransform|animateColor)[\s/>]',
+  caseSensitive: false,
+);
+
+/// Whether [svg] has SMIL or CSS animation.
+bool hasSvgAnimation(String svg) =>
+    _smilAnimation.hasMatch(svg) || _cssAnimation.hasMatch(svg);
 
 const _blockedElements = {
   'script',
@@ -66,6 +108,15 @@ final _scriptish = RegExp(r'(java|vb)script:|@import', caseSensitive: false);
 /// pictures, and `url(...)`/`@import` pointing elsewhere. Refuses input over
 /// [svgMaxBytes] or [svgMaxElements], malformed XML, and non-SVG roots.
 SanitizedSvg sanitizeSvg(String source) {
+  final still = _sanitize(source, keepAnimation: false);
+  if (!still.ok || !hasSvgAnimation(source)) return still;
+  final moving = _sanitize(source, keepAnimation: true);
+  return still._withAnimated(
+    moving.ok && hasSvgAnimation(moving.svg!) ? moving.svg : null,
+  );
+}
+
+SanitizedSvg _sanitize(String source, {required bool keepAnimation}) {
   if (utf8.encode(source).length > svgMaxBytes) {
     return const SanitizedSvg._(error: 'too large');
   }
@@ -94,7 +145,9 @@ SanitizedSvg sanitizeSvg(String source) {
     final parent = element.parent;
     if (parent == null) continue; // inside an element already removed
     final name = element.name.local.toLowerCase();
-    if (_blockedElements.contains(name) ||
+    final animation = _animationElements.contains(name);
+    if ((_blockedElements.contains(name) && !(keepAnimation && animation)) ||
+        (animation && _animatesUnsafeAttribute(element)) ||
         (name == 'image' && !_safeDataImage.hasMatch(_href(element) ?? '')) ||
         (name == 'style' && _hasExternalRef(element.innerText))) {
       parent.children.remove(element);
@@ -124,6 +177,14 @@ SanitizedSvg sanitizeSvg(String source) {
       .where((t) => t.isNotEmpty)
       .firstOrNull;
   return SanitizedSvg._(svg: doc.toXmlString(), removed: removed, title: title);
+}
+
+/// SMIL that would change a link or an event handler.
+bool _animatesUnsafeAttribute(XmlElement element) {
+  final target = (element.getAttribute('attributeName') ?? '')
+      .trim()
+      .toLowerCase();
+  return target.endsWith('href') || target.startsWith('on');
 }
 
 String? _href(XmlElement element) =>
@@ -250,16 +311,20 @@ class SvgPreview extends StatelessWidget {
         padding: const EdgeInsets.all(10),
         constraints: BoxConstraints(maxHeight: maxHeight, minHeight: 60),
         alignment: Alignment.center,
-        child: SafeSvg(
-          svg: svg.svg!,
-          semanticsLabel: svg.title,
-          onError: (context) {
-            if (onError != null) {
-              WidgetsBinding.instance.addPostFrameCallback((_) => onError!());
-            }
-            return SvgPreviewUnavailable(color: muted);
-          },
-        ),
+        child: svg.animated
+            ? AnimatedSvgView(svg: svg, maxHeight: maxHeight - 20)
+            : SafeSvg(
+                svg: svg.svg!,
+                semanticsLabel: svg.title,
+                onError: (context) {
+                  if (onError != null) {
+                    WidgetsBinding.instance.addPostFrameCallback(
+                      (_) => onError!(),
+                    );
+                  }
+                  return SvgPreviewUnavailable(color: muted);
+                },
+              ),
       ),
     );
   }
@@ -300,7 +365,7 @@ Future<void> _saveSvg(BuildContext context, SanitizedSvg svg) => _save(
   context,
   '${svgFileStem(svg)}.svg',
   'svg',
-  Uint8List.fromList(utf8.encode(svg.svg!)),
+  Uint8List.fromList(utf8.encode(svg.animatedSvg ?? svg.svg!)),
 );
 
 Future<void> _savePng(BuildContext context, SanitizedSvg svg) async {
@@ -335,7 +400,7 @@ Future<void> _save(
 Future<void> _shareSvg(SanitizedSvg svg) async {
   final dir = await getTemporaryDirectory();
   final file = File('${dir.path}/${svgFileStem(svg)}.svg');
-  await file.writeAsString(svg.svg!);
+  await file.writeAsString(svg.animatedSvg ?? svg.svg!);
   await ShareService.shareFiles([file.path]);
 }
 
@@ -412,22 +477,35 @@ class SvgViewer extends StatelessWidget {
               ],
             ),
             Expanded(
-              child: InteractiveViewer(
-                minScale: 0.5,
-                maxScale: 8,
-                child: Center(
-                  child: Container(
-                    color: Colors.white,
-                    margin: const EdgeInsets.all(16),
-                    child: SafeSvg(
-                      svg: svg.svg!,
-                      semanticsLabel: svg.title,
-                      onError: (context) =>
-                          const SvgPreviewUnavailable(color: Color(0xFF52525B)),
+              child: svg.animated
+                  // The web view zooms itself (pinch) and keeps animating.
+                  ? Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Center(
+                        child: AnimatedSvgView(
+                          svg: svg,
+                          interactive: true,
+                          maxHeight: double.infinity,
+                        ),
+                      ),
+                    )
+                  : InteractiveViewer(
+                      minScale: 0.5,
+                      maxScale: 8,
+                      child: Center(
+                        child: Container(
+                          color: Colors.white,
+                          margin: const EdgeInsets.all(16),
+                          child: SafeSvg(
+                            svg: svg.svg!,
+                            semanticsLabel: svg.title,
+                            onError: (context) => const SvgPreviewUnavailable(
+                              color: Color(0xFF52525B),
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-              ),
             ),
           ],
         ),
