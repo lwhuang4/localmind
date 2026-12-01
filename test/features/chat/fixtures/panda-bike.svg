@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="400" height="300" role="img" aria-labelledby="title desc">
+  <title id="title">Panda riding a bicycle</title>
+  <desc id="desc">A cartoon panda pedalling a red bicycle on a grassy road under a blue sky.</desc>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#87CEEB"/>
+      <stop offset="100%" stop-color="#E0F6FF"/>
+    </linearGradient>
+    <linearGradient id="grass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#7CCD7C"/>
+      <stop offset="100%" stop-color="#3E8E41"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Background -->
+  <rect width="400" height="300" fill="url(#sky)"/>
+  <circle cx="340" cy="55" r="28" fill="#FFD84D"/>
+  <rect y="230" width="400" height="70" fill="url(#grass)"/>
+  <path d="M0 250 Q200 235 400 250" stroke="#B9935A" stroke-width="10" fill="none"/>
+
+  <!-- Bicycle -->
+  <g id="bicycle" stroke="#C62828" stroke-width="6" fill="none" stroke-linecap="round">
+    <circle cx="120" cy="215" r="38" stroke="#333"/>
+    <circle cx="280" cy="215" r="38" stroke="#333"/>
+    <circle cx="120" cy="215" r="4" fill="#333" stroke="none"/>
+    <circle cx="280" cy="215" r="4" fill="#333" stroke="none"/>
+    <path d="M120 215 L185 215 L245 160 L160 160 Z"/>
+    <path d="M185 215 L160 145"/>
+    <path d="M245 160 L280 215"/>
+    <path d="M245 160 L240 135 L262 128"/>
+    <path d="M148 145 L172 145" stroke="#333" stroke-width="8"/>
+  </g>
+
+  <!-- Panda -->
+  <g id="panda">
+    <!-- legs -->
+    <path d="M170 170 Q180 200 190 212" stroke="#111" stroke-width="16" fill="none" stroke-linecap="round"/>
+    <path d="M178 168 Q205 185 198 212" stroke="#111" stroke-width="14" fill="none" stroke-linecap="round"/>
+    <!-- body -->
+    <ellipse cx="180" cy="130" rx="34" ry="40" fill="#FFFFFF" stroke="#222" stroke-width="2"/>
+    <!-- arms reaching for the handlebar -->
+    <path d="M195 112 Q225 115 250 130" stroke="#111" stroke-width="14" fill="none" stroke-linecap="round"/>
+    <!-- head -->
+    <g id="head">
+      <circle cx="160" cy="62" r="13" fill="#111"/>
+      <circle cx="206" cy="62" r="13" fill="#111"/>
+      <circle cx="183" cy="82" r="30" fill="#FFFFFF" stroke="#222" stroke-width="2"/>
+      <ellipse cx="171" cy="80" rx="8" ry="10" fill="#111" transform="rotate(-20 171 80)"/>
+      <ellipse cx="195" cy="80" rx="8" ry="10" fill="#111" transform="rotate(20 195 80)"/>
+      <circle cx="172" cy="79" r="3" fill="#FFFFFF"/>
+      <circle cx="194" cy="79" r="3" fill="#FFFFFF"/>
+      <ellipse cx="183" cy="93" rx="5" ry="3.5" fill="#111"/>
+      <path d="M176 99 Q183 105 190 99" stroke="#111" stroke-width="2" fill="none"/>
+      <circle cx="166" cy="95" r="4" fill="#F8A5B0" opacity="0.8"/>
+      <circle cx="200" cy="95" r="4" fill="#F8A5B0" opacity="0.8"/>
+    </g>
+  </g>
+
+  <!-- Motion lines -->
+  <g stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" opacity="0.8">
+    <line x1="40" y1="150" x2="75" y2="150"/>
+    <line x1="30" y1="175" x2="70" y2="175"/>
+    <line x1="45" y1="200" x2="72" y2="200"/>
+  </g>
+</svg>

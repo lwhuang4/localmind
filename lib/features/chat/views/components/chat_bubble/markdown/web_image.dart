@@ -1,9 +1,11 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:localmind/features/chat/data/tools/web/web_sources.dart';
+import 'package:localmind/features/chat/views/components/chat_bubble/markdown/svg_preview.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Loads a picture's bytes.
@@ -19,7 +21,7 @@ final _dio = Dio(
     responseType: ResponseType.bytes,
     headers: {
       'User-Agent': 'Mozilla/5.0 (Mobile; LocalMind) AppleWebKit/537.36',
-      'Accept': 'image/*',
+      'Accept': 'image/*,image/svg+xml',
     },
   ),
 );
@@ -38,10 +40,29 @@ Future<Uint8List> loadWebImage(String url) async {
     },
   );
   final type = response.headers.value('content-type') ?? '';
-  if (type.isNotEmpty && !type.startsWith('image/')) {
+  if (type.isNotEmpty &&
+      !type.startsWith('image/') &&
+      !(isSvgUrl(url) && _svgAsText.hasMatch(type))) {
     throw StateError('not a picture: $type');
   }
   return Uint8List.fromList(response.data ?? const []);
+}
+
+/// Some servers send .svg files as XML or plain text.
+final _svgAsText = RegExp(
+  r'^(text/(xml|plain)|application/(xml|octet-stream))',
+);
+
+/// Whether [url]'s path ends in `.svg`.
+bool isSvgUrl(String url) =>
+    Uri.tryParse(url.trim())?.path.toLowerCase().endsWith('.svg') ?? false;
+
+/// Sanitized SVGs for downloaded bytes, so rebuilds don't parse again.
+final _svgs = Expando<SanitizedSvg>();
+
+SanitizedSvg? _svgFor(Uint8List bytes) {
+  if (!looksLikeSvgBytes(bytes)) return null;
+  return _svgs[bytes] ??= sanitizeSvg(utf8.decode(bytes, allowMalformed: true));
 }
 
 bool isWebImageUrl(String url) {
@@ -177,6 +198,19 @@ class _SafeNetworkImageState extends State<SafeNetworkImage> {
         if (bytes == null) {
           return placeholder(
             const _Loading(key: ValueKey('web_image_loading')),
+          );
+        }
+        final svg = _svgFor(bytes);
+        if (svg != null) {
+          if (!svg.ok) return placeholder(_Fallback(alt: widget.alt));
+          return SafeSvg(
+            key: const ValueKey('web_image_loaded'),
+            svg: svg.svg!,
+            width: widget.width,
+            height: widget.height,
+            fit: widget.fit == BoxFit.cover ? BoxFit.contain : widget.fit,
+            semanticsLabel: widget.alt,
+            onError: (_) => placeholder(_Fallback(alt: widget.alt)),
           );
         }
         final dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 2;

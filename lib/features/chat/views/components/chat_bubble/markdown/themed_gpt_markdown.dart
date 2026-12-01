@@ -112,8 +112,12 @@ class ThemedGptMarkdown extends StatelessWidget {
         style: style,
         followLinkColor: true,
         imageBuilder: _buildImageOrAudio,
-        codeBuilder: (context, name, code, closed) =>
-            MarkdownCodeBlock(language: name, code: code, isDark: dark),
+        codeBuilder: (context, name, code, closed) => MarkdownCodeBlock(
+          language: name,
+          code: code,
+          isDark: dark,
+          closed: closed,
+        ),
         highlightBuilder: (context, text, style) => MarkdownInlineCode(
           text: text,
           style: style,

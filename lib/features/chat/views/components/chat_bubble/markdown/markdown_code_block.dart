@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:localmind/core/providers/app_providers.dart';
 import 'package:localmind/core/providers/highlighter_provider.dart';
+import 'package:localmind/features/chat/views/components/chat_bubble/markdown/svg_preview.dart';
 import 'package:localmind/features/settings/data/models/app_settings.dart';
 import 'package:localmind/l10n/app_localizations.dart';
 import 'package:syntax_highlight/syntax_highlight.dart';
@@ -40,13 +41,15 @@ String? highlighterLanguageFor(String infoString) {
 }
 
 /// A fenced code block: language label, copy button, and syntax-highlighted
-/// code that scrolls sideways instead of wrapping.
-class MarkdownCodeBlock extends ConsumerWidget {
+/// code that scrolls sideways instead of wrapping. A finished block holding
+/// one SVG document also shows the rendered picture above the code.
+class MarkdownCodeBlock extends ConsumerStatefulWidget {
   const MarkdownCodeBlock({
     super.key,
     required this.language,
     required this.code,
     required this.isDark,
+    this.closed = true,
   });
 
   /// The fence's info string, e.g. "dart" or "python title=main.py".
@@ -54,8 +57,38 @@ class MarkdownCodeBlock extends ConsumerWidget {
   final String code;
   final bool isDark;
 
+  /// Whether the closing fence has arrived; false while it streams in.
+  final bool closed;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MarkdownCodeBlock> createState() => _MarkdownCodeBlockState();
+}
+
+class _MarkdownCodeBlockState extends ConsumerState<MarkdownCodeBlock> {
+  String? _svgSource;
+  SanitizedSvg? _svg;
+  bool _showCode = false;
+  bool _previewFailed = false;
+
+  /// The sanitized SVG for a previewable block, worked out once per source.
+  SanitizedSvg? _svgFor(String source) {
+    if (!isPreviewableSvgBlock(language, source, closed: widget.closed)) {
+      return null;
+    }
+    if (_svgSource != source) {
+      _svgSource = source;
+      _svg = sanitizeSvg(source);
+      _previewFailed = false;
+    }
+    return _svg;
+  }
+
+  String get language => widget.language;
+
+  @override
+  Widget build(BuildContext context) {
+    final code = widget.code;
+    final isDark = widget.isDark;
     final themeName = ref.watch(
       settingsProvider.select(
         (s) => isDark ? s.codeThemeDark : s.codeThemeLight,
@@ -70,6 +103,10 @@ class MarkdownCodeBlock extends ConsumerWidget {
         ? code.substring(0, code.length - 1)
         : code;
 
+    final svg = _svgFor(source);
+    final previewable = svg != null && svg.ok && !_previewFailed;
+    final showCode = svg == null || !previewable || _showCode;
+
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 6),
       decoration: BoxDecoration(
@@ -81,19 +118,46 @@ class MarkdownCodeBlock extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          CodeBlockHeader(label: label, code: source, colors: colors),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
-            child: HighlightedCode(
-              code: source,
-              language: highlighterLanguageFor(language),
-              theme: themes == null
-                  ? null
-                  : (darkCode ? themes.dark : themes.light),
-              color: colors.text,
-            ),
+          CodeBlockHeader(
+            label: label,
+            code: source,
+            colors: colors,
+            actions: [
+              if (previewable)
+                CodeBlockHeaderButton(
+                  key: const ValueKey('svg_code_toggle'),
+                  label: _showCode ? 'Hide code' : 'Show code',
+                  icon: HugeIcons.strokeRoundedSourceCode,
+                  colors: colors,
+                  onPressed: () => setState(() => _showCode = !_showCode),
+                ),
+            ],
           ),
+          if (previewable)
+            SvgPreview(
+              svg: svg,
+              onError: () {
+                if (mounted) setState(() => _previewFailed = true);
+              },
+            )
+          else if (svg != null)
+            SvgPreviewUnavailable(
+              reason: _previewFailed ? null : svg.error,
+              color: colors.muted,
+            ),
+          if (showCode)
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+              child: HighlightedCode(
+                code: source,
+                language: highlighterLanguageFor(language),
+                theme: themes == null
+                    ? null
+                    : (darkCode ? themes.dark : themes.light),
+                color: colors.text,
+              ),
+            ),
         ],
       ),
     );
@@ -121,11 +185,15 @@ class CodeBlockHeader extends StatefulWidget {
     required this.label,
     required this.code,
     required this.colors,
+    this.actions = const [],
   });
 
   final String label;
   final String code;
   final CodeBlockColors colors;
+
+  /// Extra buttons shown before Copy.
+  final List<Widget> actions;
 
   @override
   State<CodeBlockHeader> createState() => _CodeBlockHeaderState();
@@ -176,6 +244,7 @@ class _CodeBlockHeaderState extends State<CodeBlockHeader> {
               overflow: TextOverflow.ellipsis,
             ),
           ),
+          ...widget.actions,
           TextButton.icon(
             onPressed: _copy,
             style: TextButton.styleFrom(
@@ -183,7 +252,7 @@ class _CodeBlockHeaderState extends State<CodeBlockHeader> {
               minimumSize: const Size(0, 32),
               padding: const EdgeInsets.symmetric(horizontal: 10),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              textStyle: const TextStyle(fontSize: 12.5),
+              textStyle: codeBlockButtonTextStyle(context),
             ),
             icon: HugeIcon(
               icon: _copied
@@ -198,6 +267,42 @@ class _CodeBlockHeaderState extends State<CodeBlockHeader> {
       ),
     );
   }
+}
+
+/// The header buttons' label style, in the app's font.
+TextStyle codeBlockButtonTextStyle(BuildContext context) =>
+    (Theme.of(context).textTheme.labelLarge ?? const TextStyle()).copyWith(
+      fontSize: 12.5,
+    );
+
+/// A small text button styled like the header's Copy button.
+class CodeBlockHeaderButton extends StatelessWidget {
+  const CodeBlockHeaderButton({
+    super.key,
+    required this.label,
+    required this.icon,
+    required this.colors,
+    required this.onPressed,
+  });
+
+  final String label;
+  final List<List<dynamic>> icon;
+  final CodeBlockColors colors;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => TextButton.icon(
+    onPressed: onPressed,
+    style: TextButton.styleFrom(
+      foregroundColor: colors.muted,
+      minimumSize: const Size(0, 32),
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      textStyle: codeBlockButtonTextStyle(context),
+    ),
+    icon: HugeIcon(icon: icon, size: 15, color: colors.muted),
+    label: Text(label),
+  );
 }
 
 /// Code text, syntax-highlighted when [language] has a grammar and the
