@@ -60,6 +60,7 @@ class DataBackupService {
     'webToolsAutoApprove',
     'alwaysAllowedTools',
     'hideThinking',
+    'thinkingDisplay',
     'toolActivity',
     'smartRepliesUsePersona',
     'keepPersonaOnNewChat',

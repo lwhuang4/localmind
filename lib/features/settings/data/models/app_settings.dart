@@ -85,11 +85,16 @@ class AppSettings {
   final bool showSystemMessagesInChat;
   final bool calendarToolsEnabled;
   final bool locationToolsEnabled;
+
+  /// No longer shown in Settings: [thinkingDisplay] replaced it.
   final bool autoCollapseThinking;
 
-  /// Don't show the model's reasoning in chat. Display only: the request
-  /// sent to the model is unchanged.
-  final bool hideThinking;
+  /// How the model's reasoning shows in chat: a [ThinkingDisplay] name.
+  /// Display only: the request sent to the model is unchanged.
+  final String thinkingDisplay;
+  ThinkingDisplay get thinkingDisplayMode =>
+      ThinkingDisplay.parse(thinkingDisplay);
+  bool get hideThinking => thinkingDisplayMode == ThinkingDisplay.hidden;
 
   /// How tool calls show in replies: a [ToolActivityMode] name.
   final String toolActivity;
@@ -170,7 +175,7 @@ class AppSettings {
     this.calendarToolsEnabled = false,
     this.locationToolsEnabled = false,
     this.autoCollapseThinking = false,
-    this.hideThinking = false,
+    this.thinkingDisplay = 'twoLines',
     this.toolActivity = 'compact',
     this.showPromptProcessingIndicator = true,
     this.sendTemperature = true,
@@ -236,7 +241,7 @@ class AppSettings {
     bool? calendarToolsEnabled,
     bool? locationToolsEnabled,
     bool? autoCollapseThinking,
-    bool? hideThinking,
+    String? thinkingDisplay,
     String? toolActivity,
     bool? showPromptProcessingIndicator,
     bool? sendTemperature,
@@ -325,7 +330,7 @@ class AppSettings {
       calendarToolsEnabled: calendarToolsEnabled ?? this.calendarToolsEnabled,
       locationToolsEnabled: locationToolsEnabled ?? this.locationToolsEnabled,
       autoCollapseThinking: autoCollapseThinking ?? this.autoCollapseThinking,
-      hideThinking: hideThinking ?? this.hideThinking,
+      thinkingDisplay: thinkingDisplay ?? this.thinkingDisplay,
       toolActivity: toolActivity ?? this.toolActivity,
       showPromptProcessingIndicator:
           showPromptProcessingIndicator ?? this.showPromptProcessingIndicator,
@@ -396,6 +401,8 @@ class AppSettings {
       'calendarToolsEnabled': calendarToolsEnabled,
       'locationToolsEnabled': locationToolsEnabled,
       'autoCollapseThinking': autoCollapseThinking,
+      'thinkingDisplay': thinkingDisplay,
+      // Read by builds from before the Thinking choice.
       'hideThinking': hideThinking,
       'toolActivity': toolActivity,
       'showPromptProcessingIndicator': showPromptProcessingIndicator,
@@ -413,6 +420,16 @@ class AppSettings {
   /// Bumped when a default changes; settings saved under an older version
   /// that still hold the old default get the new one once.
   static const _defaultsVersion = 2;
+
+  /// Settings from before the Thinking choice only have the Hide thinking
+  /// switch: on becomes Hidden, anything else the two-line preview.
+  static String _migratedThinkingDisplay(Map<String, dynamic> map) {
+    final saved = map['thinkingDisplay'] as String?;
+    if (saved != null) return ThinkingDisplay.parse(saved).name;
+    return map['hideThinking'] == true
+        ? ThinkingDisplay.hidden.name
+        : ThinkingDisplay.twoLines.name;
+  }
 
   static int _migratedMaxTokens(Map<String, dynamic> map) {
     final saved = (map['maxTokens'] as num?)?.toInt();
@@ -488,7 +505,7 @@ class AppSettings {
       calendarToolsEnabled: map['calendarToolsEnabled'] ?? false,
       locationToolsEnabled: map['locationToolsEnabled'] ?? false,
       autoCollapseThinking: map['autoCollapseThinking'] ?? false,
-      hideThinking: map['hideThinking'] as bool? ?? false,
+      thinkingDisplay: _migratedThinkingDisplay(map),
       toolActivity: map['toolActivity'] as String? ?? 'compact',
       showPromptProcessingIndicator:
           map['showPromptProcessingIndicator'] ?? true,
@@ -577,5 +594,22 @@ enum ToolActivityMode {
   static ToolActivityMode parse(String? name) => values.firstWhere(
     (mode) => mode.name == name,
     orElse: () => ToolActivityMode.compact,
+  );
+}
+
+/// How the model's reasoning shows in a reply.
+enum ThinkingDisplay {
+  /// Not at all.
+  hidden,
+
+  /// The latest two lines while it thinks, then folded to two lines.
+  twoLines,
+
+  /// Always fully open.
+  full;
+
+  static ThinkingDisplay parse(String? name) => values.firstWhere(
+    (mode) => mode.name == name,
+    orElse: () => ThinkingDisplay.twoLines,
   );
 }

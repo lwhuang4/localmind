@@ -44,13 +44,13 @@ class _MockSettingsNotifier extends SettingsNotifier {
 
 void main() {
   group('ReasoningWidget Tests', () {
-    testWidgets('shows nothing when hideThinking is on', (tester) async {
+    testWidgets('shows nothing when Thinking is Hidden', (tester) async {
       for (final streaming in [true, false]) {
         await tester.pumpWidget(
           _buildTestWidget(
             reasoningContent: 'Secret chain of thought',
             isStreaming: streaming,
-            settings: AppSettings(hideThinking: true),
+            settings: AppSettings(thinkingDisplay: 'hidden'),
           ),
         );
         await tester.pumpAndSettle();
@@ -61,11 +61,44 @@ void main() {
       }
     });
 
-    test('hideThinking is off by default and persists', () {
-      expect(AppSettings().hideThinking, isFalse);
-      expect(AppSettings.fromMap(const {}).hideThinking, isFalse);
-      final on = AppSettings(hideThinking: true);
-      expect(AppSettings.fromJson(on.toJson()).hideThinking, isTrue);
+    test('Thinking defaults to 2 lines and persists', () {
+      expect(AppSettings().thinkingDisplayMode, ThinkingDisplay.twoLines);
+      expect(
+        AppSettings.fromMap(const {}).thinkingDisplayMode,
+        ThinkingDisplay.twoLines,
+      );
+      final full = AppSettings(thinkingDisplay: 'full');
+      expect(
+        AppSettings.fromJson(full.toJson()).thinkingDisplayMode,
+        ThinkingDisplay.full,
+      );
+    });
+
+    test('old switches migrate: Hide thinking on -> Hidden, else 2 lines', () {
+      expect(
+        AppSettings.fromMap(const {
+          'hideThinking': true,
+          'autoCollapseThinking': true,
+        }).thinkingDisplayMode,
+        ThinkingDisplay.hidden,
+      );
+      expect(
+        AppSettings.fromMap(const {
+          'hideThinking': false,
+          'autoCollapseThinking': true,
+        }).thinkingDisplayMode,
+        ThinkingDisplay.twoLines,
+      );
+      // The new key wins, and older builds still read hideThinking.
+      final hidden = AppSettings(thinkingDisplay: 'hidden').toMap();
+      expect(hidden['hideThinking'], isTrue);
+      expect(
+        AppSettings.fromMap({
+          ...hidden,
+          'hideThinking': false,
+        }).thinkingDisplayMode,
+        ThinkingDisplay.hidden,
+      );
     });
 
     testWidgets(
@@ -84,58 +117,64 @@ void main() {
         expect(find.text('Thinking about the problem...'), findsOneWidget);
 
         final sizeTransition = tester.widget<SizeTransition>(
-          find.byType(SizeTransition),
+          find.byKey(const ValueKey('reasoning_full')),
         );
         expect(sizeTransition.sizeFactor.value, 1.0);
       },
     );
 
-    testWidgets(
-      'remains expanded after streaming if autoCollapseThinking is false',
-      (tester) async {
-        await tester.pumpWidget(
-          _buildTestWidget(
-            reasoningContent: 'Step-by-step reasoning',
-            isStreaming: false,
-            hasMainContent: true,
-            settings: AppSettings(autoCollapseThinking: false),
-          ),
-        );
-        await tester.pumpAndSettle();
+    testWidgets('folds to a two-line preview after the reply', (tester) async {
+      await tester.pumpWidget(
+        _buildTestWidget(
+          reasoningContent: 'Step-by-step reasoning',
+          isStreaming: false,
+          hasMainContent: true,
+        ),
+      );
+      await tester.pumpAndSettle();
 
-        final sizeTransition = tester.widget<SizeTransition>(
-          find.byType(SizeTransition),
-        );
-        expect(sizeTransition.sizeFactor.value, 1.0);
-        expect(find.text('Step-by-step reasoning'), findsOneWidget);
-      },
-    );
+      final sizeTransition = tester.widget<SizeTransition>(
+        find.byKey(const ValueKey('reasoning_full')),
+      );
+      expect(sizeTransition.sizeFactor.value, 0.0);
+      expect(
+        find.byKey(const ValueKey('thinking_preview_head')),
+        findsOneWidget,
+      );
+      expect(find.text('Step-by-step reasoning'), findsOneWidget);
+    });
 
-    testWidgets(
-      'default settings keep the bubble expanded after generation (issue #28)',
-      (tester) async {
-        // No settings override: relies on the default value of autoCollapseThinking.
-        await tester.pumpWidget(
-          _buildTestWidget(
-            reasoningContent: 'The answer lived inside the thinking block',
-            isStreaming: false,
-            hasMainContent: true,
-          ),
-        );
-        await tester.pumpAndSettle();
+    testWidgets('default settings show the first two lines after generation', (
+      tester,
+    ) async {
+      // Upstream (issue #28) kept it fully open; the fork folds it to a
+      // two-line preview that unfolds on tap.
+      await tester.pumpWidget(
+        _buildTestWidget(
+          reasoningContent: 'The answer lived inside the thinking block',
+          isStreaming: false,
+          hasMainContent: true,
+        ),
+      );
+      await tester.pumpAndSettle();
 
-        final sizeTransition = tester.widget<SizeTransition>(
-          find.byType(SizeTransition),
-        );
-        expect(sizeTransition.sizeFactor.value, 1.0);
-        expect(
-          find.text('The answer lived inside the thinking block'),
-          findsOneWidget,
-        );
-      },
-    );
+      final sizeTransition = tester.widget<SizeTransition>(
+        find.byKey(const ValueKey('reasoning_full')),
+      );
+      expect(sizeTransition.sizeFactor.value, 0.0);
+      final preview = tester.widget<SizeTransition>(
+        find.byKey(const ValueKey('reasoning_preview')),
+      );
+      expect(preview.sizeFactor.value, 1.0);
+      expect(
+        find.text('The answer lived inside the thinking block'),
+        findsOneWidget,
+      );
+    });
 
-    testWidgets('is expanded while isStreaming is true', (tester) async {
+    testWidgets('shows a live two-line preview while streaming', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         _buildTestWidget(
           reasoningContent: 'Currently thinking live...',
@@ -146,29 +185,34 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
 
       final sizeTransition = tester.widget<SizeTransition>(
-        find.byType(SizeTransition),
+        find.byKey(const ValueKey('reasoning_full')),
       );
-      expect(sizeTransition.sizeFactor.value, 1.0);
+      expect(sizeTransition.sizeFactor.value, 0.0);
+      expect(
+        find.byKey(const ValueKey('thinking_preview_live')),
+        findsOneWidget,
+      );
+      expect(find.text('Currently thinking live...'), findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
     });
 
     testWidgets(
-      'collapses when streaming ends if hasMainContent is true and autoCollapseThinking is true',
+      'is folded to the preview when it has finished and there is an answer',
       (tester) async {
         await tester.pumpWidget(
           _buildTestWidget(
             reasoningContent: 'Finished thinking',
             isStreaming: false,
             hasMainContent: true,
-            settings: AppSettings(autoCollapseThinking: true),
           ),
         );
         await tester.pumpAndSettle();
 
         final sizeTransition = tester.widget<SizeTransition>(
-          find.byType(SizeTransition),
+          find.byKey(const ValueKey('reasoning_full')),
         );
         expect(sizeTransition.sizeFactor.value, 0.0);
+        expect(find.byKey(const ValueKey('reasoning_preview')), findsOneWidget);
       },
     );
 
@@ -178,14 +222,13 @@ void main() {
           reasoningContent: 'Click to see details',
           isStreaming: false,
           hasMainContent: true,
-          settings: AppSettings(autoCollapseThinking: true),
         ),
       );
       await tester.pumpAndSettle();
 
       // Initially collapsed
       var sizeTransition = tester.widget<SizeTransition>(
-        find.byType(SizeTransition),
+        find.byKey(const ValueKey('reasoning_full')),
       );
       expect(sizeTransition.sizeFactor.value, 0.0);
 
@@ -194,7 +237,7 @@ void main() {
       await tester.pumpAndSettle();
 
       sizeTransition = tester.widget<SizeTransition>(
-        find.byType(SizeTransition),
+        find.byKey(const ValueKey('reasoning_full')),
       );
       expect(sizeTransition.sizeFactor.value, 1.0);
 
@@ -203,7 +246,7 @@ void main() {
       await tester.pumpAndSettle();
 
       sizeTransition = tester.widget<SizeTransition>(
-        find.byType(SizeTransition),
+        find.byKey(const ValueKey('reasoning_full')),
       );
       expect(sizeTransition.sizeFactor.value, 0.0);
     });
@@ -216,7 +259,6 @@ void main() {
             reasoningContent: 'Full answer in reasoning block',
             isStreaming: true,
             hasMainContent: false,
-            settings: AppSettings(autoCollapseThinking: true),
           ),
         );
         await tester.pump(const Duration(milliseconds: 300));
@@ -227,35 +269,37 @@ void main() {
             reasoningContent: 'Full answer in reasoning block',
             isStreaming: false,
             hasMainContent: false,
-            settings: AppSettings(autoCollapseThinking: true),
           ),
         );
         await tester.pumpAndSettle();
 
         final sizeTransition = tester.widget<SizeTransition>(
-          find.byType(SizeTransition),
+          find.byKey(const ValueKey('reasoning_full')),
         );
         expect(sizeTransition.sizeFactor.value, 1.0);
       },
     );
 
     testWidgets(
-      'transitions from streaming to non-streaming: collapses if hasMainContent is true and autoCollapseThinking is true',
+      'transitions from streaming to non-streaming: stays folded to the preview',
       (tester) async {
         await tester.pumpWidget(
           _buildTestWidget(
             reasoningContent: 'Intermediary reasoning',
             isStreaming: true,
             hasMainContent: true,
-            settings: AppSettings(autoCollapseThinking: true),
           ),
         );
         await tester.pump(const Duration(milliseconds: 300));
 
         var sizeTransition = tester.widget<SizeTransition>(
-          find.byType(SizeTransition),
+          find.byKey(const ValueKey('reasoning_full')),
         );
-        expect(sizeTransition.sizeFactor.value, 1.0);
+        expect(sizeTransition.sizeFactor.value, 0.0);
+        expect(
+          find.byKey(const ValueKey('thinking_preview_live')),
+          findsOneWidget,
+        );
 
         // Stream ends, rebuild with isStreaming: false and hasMainContent: true
         await tester.pumpWidget(
@@ -263,15 +307,15 @@ void main() {
             reasoningContent: 'Intermediary reasoning',
             isStreaming: false,
             hasMainContent: true,
-            settings: AppSettings(autoCollapseThinking: true),
           ),
         );
         await tester.pumpAndSettle();
 
         sizeTransition = tester.widget<SizeTransition>(
-          find.byType(SizeTransition),
+          find.byKey(const ValueKey('reasoning_full')),
         );
         expect(sizeTransition.sizeFactor.value, 0.0);
+        expect(find.byKey(const ValueKey('reasoning_preview')), findsOneWidget);
       },
     );
 
@@ -283,37 +327,141 @@ void main() {
             reasoningContent: 'Streaming reasoning...',
             isStreaming: true,
             hasMainContent: true,
-            settings: AppSettings(autoCollapseThinking: true),
           ),
         );
         await tester.pump(const Duration(milliseconds: 300));
 
-        // User manually collapses while streaming
+        // User unfolds it while streaming
         await tester.tap(find.byType(InkWell));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
 
         var sizeTransition = tester.widget<SizeTransition>(
-          find.byType(SizeTransition),
+          find.byKey(const ValueKey('reasoning_full')),
         );
-        expect(sizeTransition.sizeFactor.value, 0.0);
+        expect(sizeTransition.sizeFactor.value, 1.0);
 
-        // Stream finishes: since user manually collapsed, it stays collapsed
+        // Stream finishes: since the user unfolded it, it stays open
         await tester.pumpWidget(
           _buildTestWidget(
             reasoningContent: 'Streaming reasoning...',
             isStreaming: false,
             hasMainContent: true,
-            settings: AppSettings(autoCollapseThinking: true),
           ),
         );
         await tester.pumpAndSettle();
 
         sizeTransition = tester.widget<SizeTransition>(
-          find.byType(SizeTransition),
+          find.byKey(const ValueKey('reasoning_full')),
         );
-        expect(sizeTransition.sizeFactor.value, 0.0);
+        expect(sizeTransition.sizeFactor.value, 1.0);
       },
     );
+    testWidgets('Full keeps it open while streaming and after the reply', (
+      tester,
+    ) async {
+      for (final streaming in [true, false]) {
+        await tester.pumpWidget(
+          _buildTestWidget(
+            reasoningContent: 'Open thinking',
+            isStreaming: streaming,
+            settings: AppSettings(thinkingDisplay: 'full'),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(
+          tester
+              .widget<SizeTransition>(
+                find.byKey(const ValueKey('reasoning_full')),
+              )
+              .sizeFactor
+              .value,
+          1.0,
+        );
+        expect(find.byType(GptMarkdown), findsOneWidget);
+      }
+    });
+
+    testWidgets('the live preview shows the latest lines at a fixed height', (
+      tester,
+    ) async {
+      final early = List.generate(8, (i) => 'Early step $i.').join(' ');
+      await tester.pumpWidget(
+        _buildTestWidget(reasoningContent: 'First idea.', isStreaming: true),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      final live = find.byKey(const ValueKey('thinking_preview_live'));
+      final startHeight = tester.getSize(find.byType(ReasoningWidget)).height;
+      final liveHeight = tester.getSize(live).height;
+
+      final long =
+          '$early\n\n- Now checking the **latest** idea about `sleep_tracking`.';
+      await tester.pumpWidget(
+        _buildTestWidget(reasoningContent: long, isStreaming: true),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(tester.getSize(live).height, liveHeight);
+      expect(
+        tester.getSize(find.byType(ReasoningWidget)).height,
+        startHeight,
+        reason: 'streaming must not move the chat',
+      );
+      final shown = tester.widget<Text>(
+        find.descendant(of: live, matching: find.byType(Text)),
+      );
+      expect(
+        shown.data,
+        endsWith('Now checking the latest idea about sleep_tracking.'),
+      );
+    });
+
+    testWidgets('tapping the preview unfolds all of it and folds it back', (
+      tester,
+    ) async {
+      final text = List.generate(30, (i) => 'Reasoning line $i.').join('\n');
+      await tester.pumpWidget(
+        _buildTestWidget(reasoningContent: text, isStreaming: false),
+      );
+      await tester.pumpAndSettle();
+      final folded = tester.getSize(find.byType(ReasoningWidget)).height;
+      final head = tester.widget<Text>(
+        find.byKey(const ValueKey('thinking_preview_head')),
+      );
+      expect(head.maxLines, 2);
+      expect(head.data, startsWith('Reasoning line 0. Reasoning line 1.'));
+
+      await tester.tap(find.byKey(const ValueKey('thinking_preview_head')));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<SizeTransition>(
+              find.byKey(const ValueKey('reasoning_full')),
+            )
+            .sizeFactor
+            .value,
+        1.0,
+      );
+      expect(
+        tester.getSize(find.byType(ReasoningWidget)).height,
+        greaterThan(folded * 3),
+      );
+
+      await tester.tap(find.byType(InkWell));
+      await tester.pumpAndSettle();
+      expect(tester.getSize(find.byType(ReasoningWidget)).height, folded);
+    });
+
+    test('preview text drops markdown markers and keeps names', () {
+      expect(
+        ThinkingPreview.plain(
+          '## Plan\n1. Use **bold** and `code_name`\n- ~~old~~',
+        ),
+        'Plan Use bold and code_name old',
+      );
+      final tail = ThinkingPreview.tail('word ' * 200);
+      expect(tail, startsWith('…'));
+      expect(tail.length, lessThanOrEqualTo(401));
+    });
   });
 }

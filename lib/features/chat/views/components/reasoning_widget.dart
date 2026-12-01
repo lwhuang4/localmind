@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
 import 'package:localmind/core/providers/app_providers.dart';
+import 'package:localmind/features/settings/data/models/app_settings.dart';
 import 'package:localmind/l10n/app_localizations.dart';
 import 'package:localmind/core/theme/colors.dart';
 
@@ -29,13 +30,19 @@ class _ReasoningWidgetState extends ConsumerState<ReasoningWidget>
   late AnimationController _animationController;
   late Animation<double> _expandAnimation;
 
+  /// Whether the block is open when the user hasn't toggled it: always in
+  /// Full; in 2 lines only for a finished reply whose answer is inside the
+  /// thinking.
+  bool _openByDefault(ThinkingDisplay mode) =>
+      mode == ThinkingDisplay.full ||
+      (!widget.isStreaming && !widget.hasMainContent);
+
   @override
   void initState() {
     super.initState();
-    final autoCollapse = ref.read(
-      settingsProvider.select((s) => s.autoCollapseThinking),
+    _isExpanded = _openByDefault(
+      ref.read(settingsProvider.select((s) => s.thinkingDisplayMode)),
     );
-    _isExpanded = widget.isStreaming || !widget.hasMainContent || !autoCollapse;
     _animationController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 250),
@@ -44,10 +51,19 @@ class _ReasoningWidgetState extends ConsumerState<ReasoningWidget>
       parent: _animationController,
       curve: Curves.fastOutSlowIn,
     );
+    // Rebuild when a fold finishes, to drop the part no longer shown.
+    _animationController.addStatusListener((_) {
+      if (mounted) setState(() {});
+    });
     if (_isExpanded) {
       _animationController.value = 1.0;
     }
   }
+
+  /// Only build what can be seen: the full markdown re-lays out on every
+  /// streamed token.
+  bool get _buildFull => _isExpanded || _animationController.value > 0;
+  bool get _buildPreview => !_isExpanded || _animationController.value < 1;
 
   @override
   void dispose() {
@@ -55,29 +71,33 @@ class _ReasoningWidgetState extends ConsumerState<ReasoningWidget>
     super.dispose();
   }
 
+  void _setExpanded(bool expanded) {
+    if (expanded == _isExpanded) return;
+    setState(() {
+      _isExpanded = expanded;
+      if (expanded) {
+        _animationController.forward();
+      } else {
+        _animationController.reverse();
+      }
+    });
+  }
+
+  void _applyDefault() {
+    if (_hasUserManuallyToggled) return;
+    _setExpanded(
+      _openByDefault(
+        ref.read(settingsProvider.select((s) => s.thinkingDisplayMode)),
+      ),
+    );
+  }
+
   @override
   void didUpdateWidget(ReasoningWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.isStreaming && !oldWidget.isStreaming) {
-      if (!_isExpanded) {
-        setState(() {
-          _isExpanded = true;
-          _animationController.forward();
-        });
-      }
-    } else if (!widget.isStreaming && oldWidget.isStreaming) {
-      if (!_hasUserManuallyToggled) {
-        final autoCollapse = ref.read(
-          settingsProvider.select((s) => s.autoCollapseThinking),
-        );
-        final shouldStayExpanded = !widget.hasMainContent || !autoCollapse;
-        if (!shouldStayExpanded && _isExpanded) {
-          setState(() {
-            _isExpanded = false;
-            _animationController.reverse();
-          });
-        }
-      }
+    if (widget.isStreaming != oldWidget.isStreaming ||
+        widget.hasMainContent != oldWidget.hasMainContent) {
+      _applyDefault();
     }
   }
 
@@ -100,6 +120,10 @@ class _ReasoningWidgetState extends ConsumerState<ReasoningWidget>
     final isDark = theme.brightness == Brightness.dark;
     final hasContent = widget.reasoningContent?.isNotEmpty == true;
     final hidden = ref.watch(settingsProvider.select((s) => s.hideThinking));
+    ref.listen(settingsProvider.select((s) => s.thinkingDisplayMode), (_, _) {
+      _hasUserManuallyToggled = false;
+      _applyDefault();
+    });
 
     if (hidden || (!hasContent && !widget.isStreaming)) {
       return const SizedBox.shrink();
@@ -197,34 +221,143 @@ class _ReasoningWidgetState extends ConsumerState<ReasoningWidget>
                 ),
               ),
             ),
-            // Expandable content
-            SizeTransition(
-              sizeFactor: _expandAnimation,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    GptMarkdownTheme(
-                      gptThemeData: GptMarkdownThemeData(
-                        brightness: isDark ? Brightness.dark : Brightness.light,
-                        highlightColor: reasoningHighlightColor,
-                        linkColor: theme.colorScheme.primary,
-                      ),
-                      child: GptMarkdown(
-                        widget.reasoningContent ?? '',
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: reasoningTextColor,
-                          height: 1.5,
+            // Two-line preview while folded: the latest lines while it
+            // thinks, the first lines after the reply.
+            if (hasContent)
+              SizeTransition(
+                key: const ValueKey('reasoning_preview'),
+                sizeFactor: ReverseAnimation(_expandAnimation),
+                child: !_buildPreview
+                    ? const SizedBox(width: double.infinity)
+                    : GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: _toggleExpand,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+                          child: ThinkingPreview(
+                            text: widget.reasoningContent!,
+                            live: widget.isStreaming,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: reasoningTextColor,
+                              height: 1.5,
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
               ),
+            // Expandable content
+            SizeTransition(
+              key: const ValueKey('reasoning_full'),
+              sizeFactor: _expandAnimation,
+              child: !_buildFull
+                  ? const SizedBox(width: double.infinity)
+                  : Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          GptMarkdownTheme(
+                            gptThemeData: GptMarkdownThemeData(
+                              brightness: isDark
+                                  ? Brightness.dark
+                                  : Brightness.light,
+                              highlightColor: reasoningHighlightColor,
+                              linkColor: theme.colorScheme.primary,
+                            ),
+                            child: GptMarkdown(
+                              widget.reasoningContent ?? '',
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: reasoningTextColor,
+                                height: 1.5,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Two lines of the model's thinking as plain text. [live] shows the latest
+/// lines in a fixed-height box (so streaming doesn't move the chat); otherwise
+/// the first lines, ending in an ellipsis.
+class ThinkingPreview extends StatelessWidget {
+  const ThinkingPreview({
+    super.key,
+    required this.text,
+    required this.live,
+    required this.style,
+  });
+
+  static const lines = 2;
+
+  /// Enough of the end of the thinking to fill two lines.
+  static const _tailChars = 400;
+
+  final String text;
+  final bool live;
+  final TextStyle style;
+
+  /// Thinking as one paragraph, without markdown markers.
+  static String plain(String text) => text
+      .replaceAll(RegExp(r'```[^\n]*'), ' ')
+      .replaceAll(
+        RegExp(r'^\s{0,3}(#{1,6}|[-*+>]|\d+[.)])\s+', multiLine: true),
+        '',
+      )
+      .replaceAll(RegExp(r'\*{1,3}|`+|~~'), '')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+
+  /// The end of [text] for the live view, starting at a word.
+  static String tail(String text) {
+    final flat = plain(text);
+    if (flat.length <= _tailChars) return flat;
+    var cut = flat.substring(flat.length - _tailChars);
+    final space = cut.indexOf(' ');
+    if (space >= 0 && space < 40) cut = cut.substring(space + 1);
+    return '…$cut';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!live) {
+      return Text(
+        plain(text),
+        key: const ValueKey('thinking_preview_head'),
+        style: style,
+        maxLines: lines,
+        overflow: TextOverflow.ellipsis,
+      );
+    }
+    final lineHeight =
+        MediaQuery.textScalerOf(context).scale(style.fontSize ?? 13) *
+        (style.height ?? 1.5);
+    return SizedBox(
+      key: const ValueKey('thinking_preview_live'),
+      height: lineHeight * lines,
+      child: ShaderMask(
+        blendMode: BlendMode.dstIn,
+        shaderCallback: (rect) => const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0x55000000), Color(0xFF000000)],
+          stops: [0, 0.5],
+        ).createShader(rect),
+        child: ClipRect(
+          child: OverflowBox(
+            alignment: Alignment.bottomLeft,
+            minHeight: 0,
+            maxHeight: double.infinity,
+            child: Text(tail(text), style: style),
+          ),
         ),
       ),
     );

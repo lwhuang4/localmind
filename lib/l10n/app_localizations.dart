@@ -1509,6 +1509,36 @@ abstract class AppLocalizations {
   /// **'Sources'**
   String get sources_heading;
 
+  /// Settings: how the model's reasoning shows in replies
+  ///
+  /// In en, this message translates to:
+  /// **'Thinking'**
+  String get thinking_display;
+
+  /// Settings: description of the Thinking choice
+  ///
+  /// In en, this message translates to:
+  /// **'2 lines shows the latest lines while it thinks and folds to two lines after; tap to unfold. What is sent to the model doesn\'t change.'**
+  String get thinking_display_desc;
+
+  /// Thinking choice: don't show reasoning
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden'**
+  String get thinking_display_hidden;
+
+  /// Thinking choice: two-line preview that unfolds
+  ///
+  /// In en, this message translates to:
+  /// **'2 lines'**
+  String get thinking_display_two_lines;
+
+  /// Thinking choice: always fully open
+  ///
+  /// In en, this message translates to:
+  /// **'Full'**
+  String get thinking_display_full;
+
   /// Settings: how tool calls (web search, fetch, MCP) show in replies
   ///
   /// In en, this message translates to:

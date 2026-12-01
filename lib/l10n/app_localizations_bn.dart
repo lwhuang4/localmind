@@ -775,6 +775,22 @@ class AppLocalizationsBn extends AppLocalizations {
   String get sources_heading => 'Sources';
 
   @override
+  String get thinking_display => 'Thinking';
+
+  @override
+  String get thinking_display_desc =>
+      '2 lines shows the latest lines while it thinks and folds to two lines after; tap to unfold. What is sent to the model doesn\'t change.';
+
+  @override
+  String get thinking_display_hidden => 'Hidden';
+
+  @override
+  String get thinking_display_two_lines => '2 lines';
+
+  @override
+  String get thinking_display_full => 'Full';
+
+  @override
   String get tool_activity => 'Tool activity';
 
   @override

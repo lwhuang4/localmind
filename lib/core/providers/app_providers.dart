@@ -206,8 +206,8 @@ class SettingsNotifier extends Notifier<AppSettings> {
       _update(state.copyWith(locationToolsEnabled: value));
   void setAutoCollapseThinking(bool value) =>
       _update(state.copyWith(autoCollapseThinking: value));
-  void setHideThinking(bool value) =>
-      _update(state.copyWith(hideThinking: value));
+  void setThinkingDisplay(ThinkingDisplay value) =>
+      _update(state.copyWith(thinkingDisplay: value.name));
   void setToolActivity(ToolActivityMode value) =>
       _update(state.copyWith(toolActivity: value.name));
   void setSendTemperature(bool value) =>

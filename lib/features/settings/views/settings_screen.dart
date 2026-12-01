@@ -706,17 +706,9 @@ class _MoreChatOptionsPage extends ConsumerWidget {
           _SettingsSectionCard(
             title: l10n.settings_group_replies,
             children: [
-              _ToggleSetting(
-                label: l10n.auto_collapse_thinking,
-                description: l10n.auto_collapse_thinking_desc,
-                value: settings.autoCollapseThinking,
-                onChanged: notifier.setAutoCollapseThinking,
-              ),
-              _ToggleSetting(
-                label: l10n.hide_thinking,
-                description: l10n.hide_thinking_desc,
-                value: settings.hideThinking,
-                onChanged: notifier.setHideThinking,
+              _ThinkingDisplaySetting(
+                value: settings.thinkingDisplayMode,
+                onChanged: notifier.setThinkingDisplay,
               ),
               _ToolActivitySetting(
                 value: settings.toolActivityMode,
@@ -1625,6 +1617,40 @@ class _ThemeOption extends StatelessWidget {
 
 /// A label on the left and a compact dropdown showing the current value on
 /// the right, in place of a header over a full-width field.
+class _ThinkingDisplaySetting extends StatelessWidget implements _Searchable {
+  const _ThinkingDisplaySetting({required this.value, required this.onChanged});
+
+  final ThinkingDisplay value;
+  final ValueChanged<ThinkingDisplay> onChanged;
+
+  @override
+  List<String> searchTerms(AppLocalizations l10n) => [
+    l10n.thinking_display,
+    l10n.thinking_display_desc,
+    l10n.hide_thinking,
+    l10n.auto_collapse_thinking,
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return _InlineDropdown<ThinkingDisplay>(
+      key: const ValueKey('thinking_display_setting'),
+      label: l10n.thinking_display,
+      description: l10n.thinking_display_desc,
+      value: value,
+      onChanged: (mode) {
+        if (mode != null) onChanged(mode);
+      },
+      items: [
+        (ThinkingDisplay.hidden, l10n.thinking_display_hidden, null),
+        (ThinkingDisplay.twoLines, l10n.thinking_display_two_lines, null),
+        (ThinkingDisplay.full, l10n.thinking_display_full, null),
+      ],
+    );
+  }
+}
+
 class _ToolActivitySetting extends StatelessWidget implements _Searchable {
   const _ToolActivitySetting({required this.value, required this.onChanged});
 

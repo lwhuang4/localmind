@@ -226,7 +226,7 @@ void main() {
     final settings = AppSettings(
       alwaysAllowedTools: const ['calendar.list_calendars'],
       webToolsAutoApprove: true,
-      hideThinking: true,
+      thinkingDisplay: 'hidden',
       toolActivity: 'hidden',
     );
     // A local backup stores the settings JSON as is.
@@ -251,6 +251,7 @@ void main() {
             'alwaysAllowedTools',
             'webToolsAutoApprove',
             'hideThinking',
+            'thinkingDisplay',
             'toolActivity',
             'readImagesOnDevice',
             'webSearchEnabled',

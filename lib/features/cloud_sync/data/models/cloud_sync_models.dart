@@ -257,6 +257,7 @@ class CloudSyncSnapshot {
     'webToolsAutoApprove',
     'alwaysAllowedTools',
     'hideThinking',
+    'thinkingDisplay',
     'toolActivity',
     // Accept snapshots from builds that synchronized this local preference.
     // The merge service removes it before writing or applying the snapshot.
