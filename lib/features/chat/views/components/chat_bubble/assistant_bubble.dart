@@ -41,6 +41,7 @@ class AssistantBubble extends StatelessWidget {
     this.isStreaming = false,
     this.toolActivity = ToolActivityMode.full,
     this.toolTurn = const ToolTurnSlot(),
+    this.answerKey,
   });
 
   final Message message;
@@ -63,6 +64,9 @@ class AssistantBubble extends StatelessWidget {
 
   /// Where this message sits in a reply that used tools.
   final ToolTurnSlot toolTurn;
+
+  /// Wraps the answer text while it streams (see ChatAutoScrollController).
+  final GlobalKey? answerKey;
 
   @override
   Widget build(BuildContext context) {
@@ -104,7 +108,13 @@ class AssistantBubble extends StatelessWidget {
             else if (isStreaming && message.content.isEmpty)
               const TypingIndicator()
             else if (isStreaming)
-              _StreamingContent(content: message.content, isDark: isDark)
+              KeyedSubtree(
+                key: answerKey,
+                child: _StreamingContent(
+                  content: message.content,
+                  isDark: isDark,
+                ),
+              )
             else if (message.content.isEmpty &&
                 !imageOnly &&
                 !imageError &&

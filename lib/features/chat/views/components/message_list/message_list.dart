@@ -181,13 +181,6 @@ class _MessageListConsumerState extends ConsumerState<_MessageListConsumer> {
     final streamingMessage = ref.watch(
       chatProvider.select((s) => s.streamingMessage),
     );
-    String? lastUserId;
-    for (final m in widget.messages) {
-      if (m.role == MessageRole.user) lastUserId = m.id;
-    }
-    widget.autoScroll?.lastUserMessageKey = lastUserId == null
-        ? null
-        : _messageKeys.putIfAbsent(lastUserId, GlobalKey.new);
 
     return _MessageList(
       scrollController: widget.scrollController,
@@ -196,6 +189,7 @@ class _MessageListConsumerState extends ConsumerState<_MessageListConsumer> {
       streamingMessage: streamingMessage,
       isStreaming: widget.isStreaming,
       messageKeys: _messageKeys,
+      answerKey: widget.autoScroll?.answerKey,
       onRetry: widget.onRetry,
       onDelete: widget.onDelete,
       onEdit: widget.onEdit,
@@ -222,6 +216,7 @@ class _MessageList extends ConsumerWidget {
     required this.streamingMessage,
     required this.isStreaming,
     required this.messageKeys,
+    this.answerKey,
     required this.onRetry,
     required this.onDelete,
     required this.onEdit,
@@ -244,6 +239,7 @@ class _MessageList extends ConsumerWidget {
   final Message? streamingMessage;
   final bool isStreaming;
   final Map<String, GlobalKey> messageKeys;
+  final GlobalKey? answerKey;
   final void Function(String) onRetry;
   final void Function(String) onDelete;
   final void Function(String messageId, String currentContent) onEdit;
@@ -324,6 +320,7 @@ class _MessageList extends ConsumerWidget {
             onModelTap: onModelPicker,
             toolActivity: toolActivity,
             toolTurn: toolTurnOf(streamingMessage!),
+            answerKey: answerKey,
           );
         }
 

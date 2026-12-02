@@ -2,18 +2,23 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 
-/// How the chat follows a reply as it streams, like PerfTrack's chat:
+/// How the chat follows a reply as it streams (like PerfTrack's chat, with
+/// the thinking kept in view):
 ///
 /// - A reply that starts while you're at the bottom (or right after you
-///   send) is *pinned*: the view follows its end only while the whole reply
-///   still fits, i.e. until the reply's top is [pinMargin] below the top of
-///   the chat, with the end of your own message showing above it.
-/// - From then on nothing moves by itself: new words, thinking, tool steps
-///   and the final-answer round go below the fold, and [newTextBelow] turns
-///   on while something arrives there ("↓ New text").
+///   send) is followed.
+/// - While the model thinks (the live thinking box, tool steps, a later
+///   round's thinking) the view keeps to the bottom, so the activity stays
+///   in view.
+/// - Once answer text streams, it follows only while the answer still fits:
+///   until the answer's top is [pinMargin] below the top of the chat. From
+///   then on nothing moves by itself, and [newTextBelow] turns on while
+///   something arrives below ("↓ New text").
+/// - A later round that thinks again (after a tool call, or the final-answer
+///   round) is followed again until its answer starts.
 /// - It never scrolls up on its own and never fights you: any drag or fling
-///   of yours stops the following at once.
-/// - [jumpToEnd] (the button) goes to the end; the next reply is pinned
+///   of yours stops the following at once, for the rest of the reply.
+/// - [jumpToEnd] (the button) goes to the end; the next reply is followed
 ///   again from there.
 class ChatAutoScrollController {
   ChatAutoScrollController();
@@ -30,13 +35,20 @@ class ChatAutoScrollController {
   /// Something new arrived below what is on screen.
   final ValueNotifier<bool> newTextBelow = ValueNotifier(false);
 
-  /// The newest user message's key; the reply starts below it.
-  GlobalKey? lastUserMessageKey;
+  /// Put on the streaming reply's answer text; the pin is measured from it.
+  final GlobalKey answerKey = GlobalKey(debugLabel: 'streaming answer');
 
   ScrollController? _controller;
   bool _pinned = false;
   bool _streaming = false;
-  double? _replyTop;
+
+  /// You scrolled during this reply: nothing follows until the next one.
+  bool _userStopped = false;
+
+  /// Answer text is streaming (else the model is thinking or using tools).
+  bool _answering = false;
+  String? _streamingId;
+  double? _answerTop;
   bool _followScheduled = false;
   String? _lastUserMessageId;
   String? _lastConversationId;
@@ -61,7 +73,10 @@ class ChatAutoScrollController {
       return false;
     }
     if (notification is UserScrollNotification) {
-      if (notification.direction != ScrollDirection.idle) _pinned = false;
+      if (notification.direction != ScrollDirection.idle) {
+        _pinned = false;
+        _userStopped = true;
+      }
     } else if (notification is ScrollMetricsNotification) {
       if (notification.depth == 0) _contentChanged();
     } else if (notification is ScrollUpdateNotification ||
@@ -96,21 +111,38 @@ class ChatAutoScrollController {
     required String? conversationId,
     required String? lastUserMessageId,
     required bool isStreaming,
+    String? streamingMessageId,
+    bool hasAnswerText = false,
   }) {
-    final opened = conversationId != _lastConversationId;
+    // A new chat gets its id once your first message is sent, while its
+    // reply streams: that isn't opening another chat.
+    final opened =
+        conversationId != _lastConversationId &&
+        !(isStreaming && _lastConversationId == null);
     final sent =
         !opened &&
         lastUserMessageId != null &&
         lastUserMessageId != _lastUserMessageId;
     final started = isStreaming && !_streaming;
     final ended = !isStreaming && _streaming;
+    // A new round (tool follow-up, final-answer round) or text that starts
+    // or restarts: the phase changes.
+    final newRound =
+        isStreaming &&
+        streamingMessageId != null &&
+        streamingMessageId != _streamingId;
+    final answerStarted = isStreaming && hasAnswerText && !_answering;
+    final thinkingAgain = isStreaming && !hasAnswerText && _answering;
     _lastConversationId = conversationId;
     _lastUserMessageId = lastUserMessageId;
     _streaming = isStreaming;
+    if (isStreaming) _streamingId = streamingMessageId;
+    _answering = isStreaming && hasAnswerText;
 
     if (opened) {
       _pinned = false;
-      _replyTop = null;
+      _userStopped = false;
+      _answerTop = null;
       _setBelow(false);
       _afterLayout(
         () => _controller?.jumpTo(_controller!.position.maxScrollExtent),
@@ -118,25 +150,35 @@ class ChatAutoScrollController {
       return;
     }
     if (sent) {
-      // Your own message: show it, and pin the reply that follows.
+      // Your own message: show it, and follow the reply that follows.
       _pinned = true;
-      _replyTop = null;
+      _userStopped = false;
+      _answerTop = null;
       _setBelow(false);
       _afterLayout(_toEnd);
       return;
     }
     if (started) {
-      _replyTop = null;
+      _answerTop = null;
       _pinned = _pinned || (_distanceToEnd ?? 0) <= pinSlack;
-      if (_pinned) {
-        _scheduleFollow();
-      } else {
-        _updateBelow();
-      }
+      // A reply that starts while you read above is left alone.
+      _userStopped = !_pinned;
+    }
+    if (newRound || thinkingAgain) {
+      // Thinking again: follow the activity unless you scrolled.
+      _answerTop = null;
+      if (!_userStopped) _pinned = true;
+    }
+    if (answerStarted) _answerTop = null;
+    if (_pinned && (started || newRound || thinkingAgain || answerStarted)) {
+      _scheduleFollow();
+    } else if (started) {
+      _updateBelow();
     }
     if (ended) {
       if (_pinned) _scheduleFollow();
       _pinned = false;
+      _answering = false;
     }
   }
 
@@ -153,9 +195,12 @@ class ChatAutoScrollController {
     }
   }
 
-  /// The "↓ New text" button.
+  /// The "↓ New text" button: to the end; while the model is still
+  /// thinking, keep following.
   void jumpToEnd() {
     _setBelow(false);
+    _userStopped = false;
+    if (_streaming && !_answering) _pinned = true;
     _toEnd();
   }
 
@@ -178,33 +223,36 @@ class ChatAutoScrollController {
     });
   }
 
-  /// Down to the end, but no further than the reply's top at [pinMargin].
+  /// Thinking: down to the end. Answering: down to the end, but no further
+  /// than the answer's top at [pinMargin].
   void _follow() {
     final c = _controller;
     if (!_pinned || c == null || !c.hasClients) return;
-    _replyTop ??= _measureReplyTop();
     final p = c.position;
     var target = p.maxScrollExtent;
-    final top = _replyTop;
-    if (top != null && top - pinMargin < target) target = top - pinMargin;
+    if (_answering) {
+      _answerTop ??= _measureAnswerTop();
+      final top = _answerTop;
+      if (top != null && top - pinMargin < target) target = top - pinMargin;
+    }
     if (target > p.pixels + 0.5) {
       c.jumpTo(target);
     } else if (target < p.maxScrollExtent - atEndSlack) {
-      // The reply no longer fits: stop following; the rest goes below.
+      // The answer no longer fits: stop following; the rest goes below.
       _pinned = false;
       _setBelow(true);
     }
   }
 
-  /// Where the reply starts in the list: the bottom of your last message.
-  double? _measureReplyTop() {
-    final object = lastUserMessageKey?.currentContext?.findRenderObject();
+  /// Where the streaming answer text starts in the list.
+  double? _measureAnswerTop() {
+    final object = answerKey.currentContext?.findRenderObject();
     if (object is! RenderBox || !object.hasSize || !object.attached) {
       return null;
     }
     final viewport = RenderAbstractViewport.maybeOf(object);
     if (viewport == null) return null;
-    return viewport.getOffsetToReveal(object, 0).offset + object.size.height;
+    return viewport.getOffsetToReveal(object, 0).offset;
   }
 
   void _afterLayout(VoidCallback action) {

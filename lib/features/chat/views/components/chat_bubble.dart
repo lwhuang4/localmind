@@ -28,10 +28,14 @@ class ChatBubble extends StatelessWidget {
     this.isStreaming = false,
     this.toolActivity = ToolActivityMode.full,
     this.toolTurn = const ToolTurnSlot(),
+    this.answerKey,
   });
 
   final ToolActivityMode toolActivity;
   final ToolTurnSlot toolTurn;
+
+  /// On the streaming reply's answer text, so the chat can pin at its top.
+  final GlobalKey? answerKey;
 
   final Message message;
   final List<Message> allMessages;
@@ -103,6 +107,7 @@ class ChatBubble extends StatelessWidget {
             isStreaming: isStreaming,
             toolActivity: toolActivity,
             toolTurn: toolTurn,
+            answerKey: answerKey,
           ),
         );
       case MessageRole.system:

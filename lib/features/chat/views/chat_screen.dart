@@ -250,6 +250,15 @@ class _ChatBody extends ConsumerWidget {
     final isLoading = ref.watch(chatProvider.select((s) => s.isLoading));
     final messages = ref.watch(chatProvider.select((s) => s.messages));
     final isStreaming = ref.watch(chatProvider.select((s) => s.isStreaming));
+    final streamingId = ref.watch(
+      chatProvider.select((s) => s.streamingMessage?.id),
+    );
+    // Rebuilds only when the answer text starts or stops, not per token.
+    final streamingHasAnswer = ref.watch(
+      chatProvider.select(
+        (s) => s.streamingMessage?.content.trim().isNotEmpty ?? false,
+      ),
+    );
     final errorMessage = ref.watch(chatProvider.select((s) => s.errorMessage));
     final selectedModel = ref.watch(selectedModelProvider);
     final connectionStatus = ref.watch(connectionStatusProvider);
@@ -276,6 +285,8 @@ class _ChatBody extends ConsumerWidget {
       conversationId: activeConversation?.id,
       lastUserMessageId: lastUserMessageId,
       isStreaming: isStreaming,
+      streamingMessageId: streamingId,
+      hasAnswerText: streamingHasAnswer,
     );
 
     return Column(
