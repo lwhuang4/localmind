@@ -13,6 +13,8 @@ import 'components/conversation_empty_state.dart';
 import 'components/conversation_list.dart';
 import 'components/conversation_search_bar.dart';
 import 'components/conversation_tag_bar.dart';
+import 'components/delete_chats_dialog.dart';
+import '../data/models/conversation.dart';
 import 'components/message_search_results_list.dart';
 
 class ChatHistoryScreen extends ConsumerWidget {
@@ -224,6 +226,23 @@ class ChatHistoryMenuButton extends ConsumerWidget {
     final sort = ref.watch(historySortOptionProvider);
     final filter = ref.watch(historyListFilterProvider);
     final searchContents = ref.watch(searchMessageContentsProvider);
+    final view = [
+      for (final group
+          in ref.watch(groupedConversationsProvider).value?.values ??
+              const <List<Conversation>>[])
+        ...group,
+    ];
+    final folderId = ref.watch(historyFolderFilterProvider);
+    final folderName = ref
+        .watch(conversationFoldersProvider)
+        .value
+        ?.where((f) => f.id == folderId)
+        .firstOrNull
+        ?.name;
+    final narrowed =
+        ref.watch(conversationSearchProvider).isNotEmpty ||
+        ref.watch(historyTagFilterProvider) != null ||
+        filter != HistoryListFilter.all;
 
     Future<void> open(BuildContext buttonContext) async {
       final action = await showAnchoredMenu(buttonContext, [
@@ -272,8 +291,27 @@ class ChatHistoryMenuButton extends ConsumerWidget {
           label: l10n.filter_archived,
           isChecked: filter == HistoryListFilter.archived,
         ),
+        if (view.isNotEmpty) ...[
+          const AnchoredMenuEntry.divider(),
+          AnchoredMenuEntry(
+            value: 'delete_view',
+            icon: HugeIcons.strokeRoundedDelete02,
+            isDestructive: true,
+            label: deleteViewLabel(
+              l10n,
+              count: view.length,
+              folderId: folderId,
+              folderName: folderName,
+              narrowed: narrowed,
+            ),
+          ),
+        ],
       ]);
       switch (action) {
+        case 'delete_view':
+          if (buttonContext.mounted) {
+            await confirmDeleteChatsInView(buttonContext, ref, view);
+          }
         case 'select':
           ref.read(historySelectionModeProvider.notifier).enable();
         case 'search_contents':

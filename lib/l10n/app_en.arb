@@ -391,6 +391,22 @@
     }
   },
   "delete_conversation_title": "Delete conversation?",
+  "delete_view_all": "{count, plural, =1{Delete 1 chat} other{Delete all {count} chats}}",
+  "@delete_view_all": {"description": "Chat history menu: delete every chat", "placeholders": {"count": {"type": "int"}}},
+  "delete_view_folder": "{count, plural, =1{Delete 1 chat in {folder}} other{Delete {count} chats in {folder}}}",
+  "@delete_view_folder": {"description": "Chat history menu: delete the chats of the selected folder", "placeholders": {"count": {"type": "int"}, "folder": {"type": "String"}}},
+  "delete_view_unfiled": "{count, plural, =1{Delete 1 unfiled chat} other{Delete {count} unfiled chats}}",
+  "@delete_view_unfiled": {"description": "Chat history menu: delete the chats in no folder", "placeholders": {"count": {"type": "int"}}},
+  "delete_view_matching": "{count, plural, =1{Delete 1 matching chat} other{Delete {count} matching chats}}",
+  "@delete_view_matching": {"description": "Chat history menu: delete the chats a search or filter shows", "placeholders": {"count": {"type": "int"}}},
+  "delete_chats_title": "{count, plural, =0{No chats to delete} =1{Delete 1 chat?} other{Delete {count} chats?}}",
+  "@delete_chats_title": {"description": "Confirm deleting several chats", "placeholders": {"count": {"type": "int"}}},
+  "delete_chats_body": "Their messages, pictures and files are deleted too. Folders stay. This can't be undone.",
+  "@delete_chats_body": {"description": "Confirm deleting several chats: body"},
+  "delete_chats_include_pinned": "{count, plural, =1{Include 1 pinned chat} other{Include {count} pinned chats}}",
+  "@delete_chats_include_pinned": {"description": "Checkbox: also delete pinned chats", "placeholders": {"count": {"type": "int"}}},
+  "deleted_chats": "{count, plural, =1{Deleted 1 chat} other{Deleted {count} chats}}",
+  "@deleted_chats": {"description": "Snackbar after deleting several chats", "placeholders": {"count": {"type": "int"}}},
   "@delete_conversation_title": {
     "description": "Delete conversation dialog title"
   },

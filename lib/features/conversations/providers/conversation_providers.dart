@@ -248,6 +248,36 @@ class ConversationsNotifier extends AsyncNotifier<List<Conversation>> {
     await _updateState();
   }
 
+  /// Deletes several chats at once, the same way as [deleteConversation]:
+  /// their messages, then the pictures only they used, then the chats.
+  /// Folders stay. Cloud sync turns the missing ids into deletions.
+  Future<void> deleteConversations(Iterable<String> ids) async {
+    final uids = ids.toSet().toList();
+    if (uids.isEmpty) return;
+    final db = ref.read(databaseProvider);
+
+    final msgQuery = db.messageBox
+        .query(MessageEntity_.conversationUid.oneOf(uids))
+        .build();
+    final paths = msgQuery
+        .find()
+        .expand(
+          (entity) => entity.toDomain().attachmentPaths ?? const <String>[],
+        )
+        .toList();
+    db.messageBox.removeMany(msgQuery.findIds());
+    msgQuery.close();
+    unawaited(GeneratedImageFiles.prune(db.messageBox, paths));
+
+    final convQuery = db.conversationBox
+        .query(ConversationEntity_.id.oneOf(uids))
+        .build();
+    db.conversationBox.removeMany(convQuery.findIds());
+    convQuery.close();
+
+    await _updateState();
+  }
+
   Future<void> togglePin(String id) async {
     final db = ref.read(databaseProvider);
     final conversations = state.value ?? [];
@@ -819,6 +849,16 @@ final groupedConversationsProvider =
         return grouped;
       });
     });
+
+/// The chats "Delete all" removes from the current history view: every
+/// chat shown, except pinned ones unless [includePinned].
+List<Conversation> chatsToDeleteInView(
+  Iterable<Conversation> view, {
+  required bool includePinned,
+}) => [
+  for (final c in view)
+    if (includePinned || !c.isPinned) c,
+];
 
 final historyFolderFilterProvider =
     NotifierProvider<HistoryFolderFilterNotifier, String?>(() {

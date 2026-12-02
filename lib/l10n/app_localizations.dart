@@ -657,6 +657,54 @@ abstract class AppLocalizations {
   /// **'Delete conversation?'**
   String get delete_conversation_title;
 
+  /// Chat history menu: delete every chat
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Delete 1 chat} other{Delete all {count} chats}}'**
+  String delete_view_all(int count);
+
+  /// Chat history menu: delete the chats of the selected folder
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Delete 1 chat in {folder}} other{Delete {count} chats in {folder}}}'**
+  String delete_view_folder(int count, String folder);
+
+  /// Chat history menu: delete the chats in no folder
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Delete 1 unfiled chat} other{Delete {count} unfiled chats}}'**
+  String delete_view_unfiled(int count);
+
+  /// Chat history menu: delete the chats a search or filter shows
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Delete 1 matching chat} other{Delete {count} matching chats}}'**
+  String delete_view_matching(int count);
+
+  /// Confirm deleting several chats
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No chats to delete} =1{Delete 1 chat?} other{Delete {count} chats?}}'**
+  String delete_chats_title(int count);
+
+  /// Confirm deleting several chats: body
+  ///
+  /// In en, this message translates to:
+  /// **'Their messages, pictures and files are deleted too. Folders stay. This can\'t be undone.'**
+  String get delete_chats_body;
+
+  /// Checkbox: also delete pinned chats
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Include 1 pinned chat} other{Include {count} pinned chats}}'**
+  String delete_chats_include_pinned(int count);
+
+  /// Snackbar after deleting several chats
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Deleted 1 chat} other{Deleted {count} chats}}'**
+  String deleted_chats(int count);
+
   /// Delete conversation dialog body
   ///
   /// In en, this message translates to:

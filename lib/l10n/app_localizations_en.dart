@@ -290,6 +290,88 @@ class AppLocalizationsEn extends AppLocalizations {
   String get delete_conversation_title => 'Delete conversation?';
 
   @override
+  String delete_view_all(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Delete all $count chats',
+      one: 'Delete 1 chat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String delete_view_folder(int count, String folder) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Delete $count chats in $folder',
+      one: 'Delete 1 chat in $folder',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String delete_view_unfiled(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Delete $count unfiled chats',
+      one: 'Delete 1 unfiled chat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String delete_view_matching(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Delete $count matching chats',
+      one: 'Delete 1 matching chat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String delete_chats_title(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Delete $count chats?',
+      one: 'Delete 1 chat?',
+      zero: 'No chats to delete',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get delete_chats_body =>
+      'Their messages, pictures and files are deleted too. Folders stay. This can\'t be undone.';
+
+  @override
+  String delete_chats_include_pinned(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Include $count pinned chats',
+      one: 'Include 1 pinned chat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String deleted_chats(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Deleted $count chats',
+      one: 'Deleted 1 chat',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String delete_conversation_body(String title) {
     return 'Are you sure you want to delete \"$title\"? This cannot be undone.';
   }
