@@ -69,6 +69,18 @@ class GenerationSession {
   int toolRounds = 0;
   static const maxToolRounds = 5;
 
+  /// This round must write the final answer: no tools are offered and the
+  /// request ends with [finalAnswerInstruction]. Set once per turn, when a
+  /// round only thought or the tool rounds ran out.
+  bool finalAnswer = false;
+
+  /// Sent (API only, never saved or shown) as the last message of a
+  /// [finalAnswer] round.
+  static const finalAnswerInstruction =
+      'Write your final answer to my request now, using what you have '
+      'already found (cite the sources you used as [n]). Do not call any '
+      'more tools.';
+
   bool get isOnDevice => server.isOnDevice;
 
   StreamSubscription<ChatResponse>? subscription;

@@ -82,3 +82,16 @@ class ToolEvent {
     );
   }
 }
+
+/// A call's last event: it ran, failed, or the user declined it.
+bool isFinalToolOutcome(ToolEvent event) =>
+    event.status == ToolEventStatus.completed ||
+    event.status == ToolEventStatus.failed ||
+    event.status == ToolEventStatus.rejected;
+
+/// What the model is told about a call's outcome.
+String toolOutcomeForModel(ToolEvent event) => switch (event.status) {
+  ToolEventStatus.completed => event.result ?? '',
+  ToolEventStatus.rejected => 'Not run: the user declined this tool call.',
+  _ => 'Error: ${event.error ?? 'the tool failed'}',
+};

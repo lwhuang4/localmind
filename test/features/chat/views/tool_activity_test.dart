@@ -263,6 +263,36 @@ void main() {
     expect(layoutToolTurns([_searchThenRead().first]), isEmpty);
   });
 
+  test('a round that only thought and its final answer are one reply', () {
+    final rounds = _searchThenRead();
+    final thinking = _assistant('a4', '', parent: 'a3').copyWith(
+      reasoningContent: 'Let me fetch one more.',
+      stopReason: needsAnswerStopReason,
+    );
+    final answer = _assistant('a5', 'The answer.', parent: 'a4');
+    // a3 was the final answer; here it is a tool round continued by a4.
+    final timeline = [
+      ...rounds.take(rounds.length - 1),
+      rounds.last.copyWith(content: '', toolCalls: rounds[1].toolCalls),
+      thinking,
+      answer,
+    ];
+    final slots = layoutToolTurns(timeline);
+    expect(slots['a4']!.showActionBar, isFalse);
+    expect(slots['a5']!.showActionBar, isTrue);
+
+    // On its own (no tools): still one reply with one action bar.
+    final plain = layoutToolTurns([
+      _assistant(
+        't1',
+        '',
+      ).copyWith(reasoningContent: 'Hmm.', stopReason: needsAnswerStopReason),
+      _assistant('t2', 'Answer.', parent: 't1'),
+    ]);
+    expect(plain['t1']!.showActionBar, isFalse);
+    expect(plain['t2']!.showActionBar, isTrue);
+  });
+
   test('tool activity defaults to compact and persists', () {
     expect(AppSettings().toolActivityMode, ToolActivityMode.compact);
     expect(

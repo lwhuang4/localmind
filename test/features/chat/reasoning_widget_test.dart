@@ -10,7 +10,6 @@ import 'package:localmind/l10n/app_localizations.dart';
 Widget _buildTestWidget({
   required String reasoningContent,
   bool isStreaming = false,
-  bool hasMainContent = true,
   AppSettings? settings,
 }) {
   final appSettings = settings ?? AppSettings();
@@ -26,7 +25,6 @@ Widget _buildTestWidget({
           child: ReasoningWidget(
             reasoningContent: reasoningContent,
             isStreaming: isStreaming,
-            hasMainContent: hasMainContent,
           ),
         ),
       ),
@@ -102,24 +100,27 @@ void main() {
     });
 
     testWidgets(
-      'remains expanded when hasMainContent is false (no main response)',
+      'folds to two lines in a round with no answer (a tool round, or one '
+      'that only thought)',
       (tester) async {
         await tester.pumpWidget(
           _buildTestWidget(
-            reasoningContent: 'Thinking about the problem...',
-            isStreaming: false,
-            hasMainContent: false,
+            reasoningContent:
+                'Actually, I have enough. Let me quickly fetch '
+                'the ITTF article to add color/authority.',
           ),
         );
         await tester.pumpAndSettle();
 
-        expect(find.byType(GptMarkdown), findsOneWidget);
-        expect(find.text('Thinking about the problem...'), findsOneWidget);
-
+        expect(find.byType(GptMarkdown), findsNothing);
+        expect(
+          find.byKey(const ValueKey('thinking_preview_head')),
+          findsOneWidget,
+        );
         final sizeTransition = tester.widget<SizeTransition>(
           find.byKey(const ValueKey('reasoning_full')),
         );
-        expect(sizeTransition.sizeFactor.value, 1.0);
+        expect(sizeTransition.sizeFactor.value, 0.0);
       },
     );
 
@@ -128,7 +129,6 @@ void main() {
         _buildTestWidget(
           reasoningContent: 'Step-by-step reasoning',
           isStreaming: false,
-          hasMainContent: true,
         ),
       );
       await tester.pumpAndSettle();
@@ -153,7 +153,6 @@ void main() {
         _buildTestWidget(
           reasoningContent: 'The answer lived inside the thinking block',
           isStreaming: false,
-          hasMainContent: true,
         ),
       );
       await tester.pumpAndSettle();
@@ -179,7 +178,6 @@ void main() {
         _buildTestWidget(
           reasoningContent: 'Currently thinking live...',
           isStreaming: true,
-          hasMainContent: true,
         ),
       );
       await tester.pump(const Duration(milliseconds: 300));
@@ -203,7 +201,6 @@ void main() {
           _buildTestWidget(
             reasoningContent: 'Finished thinking',
             isStreaming: false,
-            hasMainContent: true,
           ),
         );
         await tester.pumpAndSettle();
@@ -221,7 +218,6 @@ void main() {
         _buildTestWidget(
           reasoningContent: 'Click to see details',
           isStreaming: false,
-          hasMainContent: true,
         ),
       );
       await tester.pumpAndSettle();
@@ -252,13 +248,12 @@ void main() {
     });
 
     testWidgets(
-      'transitions from streaming to non-streaming: remains expanded if hasMainContent is false',
+      'transitions from streaming to non-streaming: folds even with no answer',
       (tester) async {
         await tester.pumpWidget(
           _buildTestWidget(
             reasoningContent: 'Full answer in reasoning block',
             isStreaming: true,
-            hasMainContent: false,
           ),
         );
         await tester.pump(const Duration(milliseconds: 300));
@@ -268,7 +263,6 @@ void main() {
           _buildTestWidget(
             reasoningContent: 'Full answer in reasoning block',
             isStreaming: false,
-            hasMainContent: false,
           ),
         );
         await tester.pumpAndSettle();
@@ -276,7 +270,7 @@ void main() {
         final sizeTransition = tester.widget<SizeTransition>(
           find.byKey(const ValueKey('reasoning_full')),
         );
-        expect(sizeTransition.sizeFactor.value, 1.0);
+        expect(sizeTransition.sizeFactor.value, 0.0);
       },
     );
 
@@ -287,7 +281,6 @@ void main() {
           _buildTestWidget(
             reasoningContent: 'Intermediary reasoning',
             isStreaming: true,
-            hasMainContent: true,
           ),
         );
         await tester.pump(const Duration(milliseconds: 300));
@@ -301,12 +294,11 @@ void main() {
           findsOneWidget,
         );
 
-        // Stream ends, rebuild with isStreaming: false and hasMainContent: true
+        // Stream ends, rebuild with isStreaming: false
         await tester.pumpWidget(
           _buildTestWidget(
             reasoningContent: 'Intermediary reasoning',
             isStreaming: false,
-            hasMainContent: true,
           ),
         );
         await tester.pumpAndSettle();
@@ -326,7 +318,6 @@ void main() {
           _buildTestWidget(
             reasoningContent: 'Streaming reasoning...',
             isStreaming: true,
-            hasMainContent: true,
           ),
         );
         await tester.pump(const Duration(milliseconds: 300));
@@ -346,7 +337,6 @@ void main() {
           _buildTestWidget(
             reasoningContent: 'Streaming reasoning...',
             isStreaming: false,
-            hasMainContent: true,
           ),
         );
         await tester.pumpAndSettle();

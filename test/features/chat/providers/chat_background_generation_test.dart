@@ -20,6 +20,7 @@ import 'package:localmind/features/chat/providers/generation_session.dart';
 import 'package:localmind/features/chat/providers/model_selection_providers.dart';
 
 import 'package:localmind/features/chat/providers/tooling_providers.dart';
+import 'package:localmind/features/chat/utils/tool_turns.dart';
 import 'package:localmind/features/chat/providers/turn_instruction_provider.dart';
 import 'package:localmind/features/conversations/data/models/conversation.dart';
 import 'package:localmind/features/conversations/providers/conversation_providers.dart'
@@ -407,8 +408,44 @@ void main() {
     }
     expect(round, GenerationSession.maxToolRounds + 1);
 
-    // Without tools the model may still ask for one: the reply stops with a
-    // clear message instead of looping or showing markup.
+    // The last round asks for the final answer, without tools, and the
+    // reply says why it stopped.
+    expect(
+      chatService.requests.last.last.content,
+      GenerationSession.finalAnswerInstruction,
+    );
+    expect(chatService.requests.last.last.role, MessageRole.user);
+    chatService.emit('Here is what I found.');
+    await chatService.finish();
+    await _pump();
+    final last = container.read(chatProvider).messages.last;
+    expect(last.status, MessageStatus.complete);
+    expect(last.content, 'Here is what I found.');
+    expect(last.stopReason, toolLimitStopReason);
+  });
+
+  test('a final round that still only calls a tool says so', () async {
+    await notifier.loadConversation(_conversationA);
+    mcpTools.enabled = true;
+    container.read(chatMcpConfigProvider.notifier).setEnabled(true);
+    await notifier.sendMessage('Keep looking.');
+    await _pump();
+    var round = 0;
+    while (chatService.offeredTools.last?.isNotEmpty ?? false) {
+      chatService.controllers.last.add(
+        ChatResponse(
+          type: ChatResponseType.toolCall,
+          toolCall: ToolCallData(tool: 'lookup', arguments: {'n': round++}),
+        ),
+      );
+      await chatService.finish();
+      for (var i = 0; i < 5; i++) {
+        await _pump();
+        if (container.read(chatProvider).pendingToolApproval != null) {
+          notifier.approveTool(true);
+        }
+      }
+    }
     chatService.controllers.last.add(
       ChatResponse(
         type: ChatResponseType.toolCall,
@@ -419,7 +456,127 @@ void main() {
     await _pump();
     final last = container.read(chatProvider).messages.last;
     expect(last.status, MessageStatus.error);
-    expect(last.errorMessage, contains('kept calling tools'));
+    expect(last.errorMessage, contains('no final answer after'));
+  });
+
+  test(
+    'a round that only thought gets one more round asking for the answer',
+    () async {
+      await notifier.loadConversation(_conversationA);
+      mcpTools.enabled = true;
+      container.read(chatMcpConfigProvider.notifier).setEnabled(true);
+      await notifier.sendMessage('Tell me about the Mixed Team World Cup.');
+      await _pump();
+      expect(chatService.offeredTools.last, isNotEmpty);
+
+      // The user's reply: thinking, then the turn ended.
+      chatService.emitReasoning(
+        'Actually, I have enough... Let me quickly fetch the ITTF article '
+        'to add color/authority.',
+      );
+      await chatService.finish();
+      for (var i = 0; i < 4; i++) {
+        await _pump();
+      }
+
+      expect(chatService.requests, hasLength(2), reason: 'never ends silently');
+      expect(chatService.offeredTools.last ?? const [], isEmpty);
+      expect(
+        chatService.requests.last.last.content,
+        GenerationSession.finalAnswerInstruction,
+      );
+      final thinking = container
+          .read(chatProvider)
+          .allMessages
+          .firstWhere((m) => (m.reasoningContent ?? '').contains('ITTF'));
+      expect(thinking.stopReason, needsAnswerStopReason);
+      expect(thinking.status, MessageStatus.complete);
+
+      chatService.emit('China won the latest edition [1].');
+      await chatService.finish();
+      await _pump();
+      final last = container.read(chatProvider).messages.last;
+      expect(last.content, 'China won the latest edition [1].');
+      expect(last.status, MessageStatus.complete);
+      expect(last.parentMessageId, thinking.id);
+    },
+  );
+
+  test('a final-answer round that only thinks again is an error', () async {
+    await notifier.loadConversation(_conversationA);
+    await notifier.sendMessage('Why is the sky blue?');
+    await _pump();
+    chatService.emitReasoning('Hmm, Rayleigh scattering.');
+    await chatService.finish();
+    for (var i = 0; i < 4; i++) {
+      await _pump();
+    }
+    expect(chatService.requests, hasLength(2));
+    chatService.emitReasoning('Still thinking.');
+    await chatService.finish();
+    await _pump();
+    expect(chatService.requests, hasLength(2), reason: 'asked once only');
+    final last = container.read(chatProvider).messages.last;
+    expect(last.status, MessageStatus.error);
+    expect(last.errorMessage, contains('only thought'));
+  });
+
+  test('a failed tool call still goes back to the model', () async {
+    await notifier.loadConversation(_conversationA);
+    mcpTools.enabled = true;
+    mcpTools.failWith = 'HTTP 403 Forbidden';
+    container.read(chatMcpConfigProvider.notifier).setEnabled(true);
+    await notifier.sendMessage('Read the ITTF article.');
+    await _pump();
+    chatService.emitReasoning('Let me fetch the ITTF article.');
+    chatService.controllers.last.add(
+      ChatResponse(
+        type: ChatResponseType.toolCall,
+        toolCall: ToolCallData(tool: 'lookup', arguments: const {}),
+      ),
+    );
+    await chatService.finish();
+    for (var i = 0; i < 5; i++) {
+      await _pump();
+      if (container.read(chatProvider).pendingToolApproval != null) {
+        notifier.approveTool(true);
+      }
+    }
+
+    expect(mcpTools.executed, ['lookup']);
+    expect(chatService.requests, hasLength(2), reason: 'follow-up sent');
+    final toolMessage = chatService.requests.last.lastWhere(
+      (m) => m.role == MessageRole.tool,
+    );
+    expect(toolMessage.content, 'Error: HTTP 403 Forbidden');
+    expect(chatService.offeredTools.last, isNotEmpty);
+  });
+
+  test('a tool call written inside the thinking is run', () async {
+    await notifier.loadConversation(_conversationA);
+    mcpTools.enabled = true;
+    container.read(chatMcpConfigProvider.notifier).setEnabled(true);
+    await notifier.sendMessage('Look it up.');
+    await _pump();
+    chatService.emitReasoning(
+      'I should check.\n<tool_call>\n<function=lookup>\n'
+      '<parameter=q>\nmixed team\n</parameter>\n</function>\n</tool_call>',
+    );
+    await chatService.finish();
+    for (var i = 0; i < 5; i++) {
+      await _pump();
+      if (container.read(chatProvider).pendingToolApproval != null) {
+        notifier.approveTool(true);
+      }
+    }
+
+    expect(mcpTools.executed, ['lookup']);
+    expect(chatService.requests, hasLength(2));
+    final round = container
+        .read(chatProvider)
+        .allMessages
+        .firstWhere((m) => (m.reasoningContent ?? '').contains('I should'));
+    expect(round.reasoningContent, isNot(contains('<tool_call>')));
   });
 
   test(
@@ -911,6 +1068,12 @@ class _ControllableChatService implements ChatService {
     );
   }
 
+  void emitReasoning(String text) {
+    controllers.last.add(
+      ChatResponse(type: ChatResponseType.reasoning, reasoningContent: text),
+    );
+  }
+
   void emitToolResult(String name, String? output) {
     controllers.last.add(
       ChatResponse(
@@ -953,6 +1116,9 @@ class _TestMcpToolProvider implements ToolProvider {
   String result = 'Lookup result';
   List<String> names = ['lookup'];
   String Function(String name, Map<String, dynamic> args)? respond;
+
+  /// When set, every call fails with this error.
+  String? failWith;
   final executed = <String>[];
 
   @override
@@ -973,6 +1139,7 @@ class _TestMcpToolProvider implements ToolProvider {
     Map<String, dynamic> args,
   ) async {
     executed.add(name);
+    if (failWith case final error?) return ToolExecutionResult.failure(error);
     return ToolExecutionResult.success(respond?.call(name, args) ?? result);
   }
 }

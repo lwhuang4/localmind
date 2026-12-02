@@ -11,6 +11,7 @@ import 'package:localmind/features/chat/views/components/message_action_bar.dart
 import 'package:localmind/features/chat/views/components/message_actions_sheet.dart';
 import 'package:localmind/features/chat/views/components/message_variant_navigator.dart';
 import 'markdown/themed_gpt_markdown.dart';
+import 'package:localmind/features/chat/providers/generation_session.dart';
 import 'package:localmind/features/chat/utils/tool_turns.dart';
 import 'package:localmind/features/settings/data/models/app_settings.dart';
 import 'package:localmind/features/chat/data/tools/web/web_sources.dart';
@@ -97,7 +98,6 @@ class AssistantBubble extends StatelessWidget {
               ReasoningWidget(
                 reasoningContent: message.reasoningContent,
                 isStreaming: isStreaming,
-                hasMainContent: message.content.trim().isNotEmpty,
               ),
             if (isStreaming && message.content.isEmpty && message.isProcessing)
               const ProcessingIndicator()
@@ -120,6 +120,16 @@ class AssistantBubble extends StatelessWidget {
               )
             else if (message.content.trim().isNotEmpty)
               MarkdownContent(content: message.content, isDark: isDark),
+            if (message.stopReason == toolLimitStopReason && !isStreaming)
+              Padding(
+                key: const ValueKey('tool_limit_note'),
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  'Stopped after ${GenerationSession.maxToolRounds + 1} '
+                  'tool rounds',
+                  style: TextStyle(fontSize: 12, color: muted),
+                ),
+              ),
             if (unshownImages.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 8),

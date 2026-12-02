@@ -10,13 +10,11 @@ import 'package:localmind/core/theme/colors.dart';
 class ReasoningWidget extends ConsumerStatefulWidget {
   final String? reasoningContent;
   final bool isStreaming;
-  final bool hasMainContent;
 
   const ReasoningWidget({
     super.key,
     this.reasoningContent,
     this.isStreaming = false,
-    this.hasMainContent = true,
   });
 
   @override
@@ -30,12 +28,10 @@ class _ReasoningWidgetState extends ConsumerState<ReasoningWidget>
   late AnimationController _animationController;
   late Animation<double> _expandAnimation;
 
-  /// Whether the block is open when the user hasn't toggled it: always in
-  /// Full; in 2 lines only for a finished reply whose answer is inside the
-  /// thinking.
-  bool _openByDefault(ThinkingDisplay mode) =>
-      mode == ThinkingDisplay.full ||
-      (!widget.isStreaming && !widget.hasMainContent);
+  /// Whether the block is open when the user hasn't toggled it: only in
+  /// Full. In 2 lines every block folds, also a tool round or a round that
+  /// only thought (the app then asks the model for the answer).
+  bool _openByDefault(ThinkingDisplay mode) => mode == ThinkingDisplay.full;
 
   @override
   void initState() {
@@ -95,8 +91,7 @@ class _ReasoningWidgetState extends ConsumerState<ReasoningWidget>
   @override
   void didUpdateWidget(ReasoningWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.isStreaming != oldWidget.isStreaming ||
-        widget.hasMainContent != oldWidget.hasMainContent) {
+    if (widget.isStreaming != oldWidget.isStreaming) {
       _applyDefault();
     }
   }

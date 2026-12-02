@@ -71,9 +71,7 @@ String _toolCallIdFor(ToolEvent event) {
   required m.Message previousAssistant,
   required List<ToolEvent> toolEvents,
 }) {
-  final completed = toolEvents
-      .where((e) => e.status == ToolEventStatus.completed)
-      .toList();
+  final completed = toolEvents.where(isFinalToolOutcome).toList();
 
   final toolCallEntries = completed
       .map(
@@ -97,7 +95,7 @@ String _toolCallIdFor(ToolEvent event) {
       id: 'tool_${callId}_${e.timestamp.microsecondsSinceEpoch}',
       conversationId: previousAssistant.conversationId,
       role: MessageRole.tool,
-      content: e.result ?? e.error ?? '',
+      content: toolOutcomeForModel(e),
       createdAt: e.timestamp,
       status: MessageStatus.complete,
       toolCallId: callId,
@@ -189,7 +187,7 @@ void main() {
       }
     });
 
-    test('failed tool events are excluded from the follow-up request', () {
+    test('failed tool events go back to the model as errors', () {
       final assistant = _previousAssistant(id: 'asst-1', toolName: 'multi');
       final events = [
         _completedEvent(
@@ -213,9 +211,15 @@ void main() {
         toolEvents: events,
       );
 
-      expect(built.assistant.toolCalls!.length, 1);
-      expect(built.toolMessages.length, 1);
-      expect(built.assistant.toolCalls!.first.toolName, 'ok.tool');
+      // A round whose only call failed used to end the reply silently.
+      expect(built.assistant.toolCalls!.map((c) => c.toolName), [
+        'ok.tool',
+        'bad.tool',
+      ]);
+      expect(built.toolMessages.map((t) => t.content), [
+        '{"ok":true}',
+        'Error: Permission denied',
+      ]);
     });
 
     test('assistant stopReason is set to tool_use', () {

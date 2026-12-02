@@ -2,6 +2,13 @@ import '../../../core/models/enums.dart';
 import '../data/models/message.dart';
 import '../data/tools/tool_event.dart';
 
+/// Stop reason of a round that only thought; the app then asked for the
+/// final answer in a continuation.
+const needsAnswerStopReason = 'needs_answer';
+
+/// Stop reason of the final-answer round after the tool rounds ran out.
+const toolLimitStopReason = 'tool_limit';
+
 /// How one assistant message of a tool-using reply is drawn.
 class ToolTurnSlot {
   const ToolTurnSlot({
@@ -37,7 +44,10 @@ Map<String, ToolTurnSlot> layoutToolTurns(List<Message> timeline) {
       if (message.role == MessageRole.assistant) message,
   ];
   bool isToolRound(Message m) =>
-      (m.toolEvents?.isNotEmpty ?? false) || (m.toolCalls?.isNotEmpty ?? false);
+      (m.toolEvents?.isNotEmpty ?? false) ||
+      (m.toolCalls?.isNotEmpty ?? false) ||
+      // A round that only thought, followed by the final-answer round.
+      m.stopReason == needsAnswerStopReason;
   final continuationOf = <String, Message>{};
   for (final message in assistants) {
     final parent = message.parentMessageId;

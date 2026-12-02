@@ -34,7 +34,9 @@ import '../data/models/message.dart' hide ToolCallData;
 import '../data/models/message.dart' as msg_model show ToolCallData;
 import '../data/title_generation_service.dart';
 import '../data/tools/tool_definition.dart';
+import '../data/tools/inline_tool_calls.dart';
 import '../data/tools/tool_event.dart';
+import '../utils/tool_turns.dart';
 import '../data/tools/tool_execution_loop.dart';
 import '../data/tools/web/web_sources.dart';
 import '../data/tools/web/web_tool_provider.dart';
@@ -1453,7 +1455,23 @@ class ChatNotifier extends Notifier<ChatState> {
                 }
                 final streamConvId = assistantMessage.conversationId;
                 final isCurrentContext = _activeConversationId == streamConvId;
-                final streamingMessage = streamingAssistantMessage;
+                var streamingMessage = streamingAssistantMessage;
+                if (mcpConfig.enabled && collectedToolCalls.isEmpty) {
+                  final thought = _callsInThinking(streamingMessage);
+                  streamingMessage = thought.message;
+                  collectedToolCalls.addAll(thought.calls);
+                }
+                if (!(mcpConfig.enabled && collectedToolCalls.isNotEmpty) &&
+                    streamingMessage.content.trim().isEmpty &&
+                    _hasReplyContent(streamingMessage)) {
+                  await _askForFinalAnswer(
+                    session,
+                    streamingMessage,
+                    selectedModel,
+                    effectiveModelId,
+                  );
+                  return;
+                }
                 final hasContent =
                     _hasReplyContent(streamingMessage) ||
                     (mcpConfig.enabled && collectedToolCalls.isNotEmpty);
@@ -2596,7 +2614,7 @@ class ChatNotifier extends Notifier<ChatState> {
 
       if (!ref.mounted || session.cancelled) return null;
       if (events.isNotEmpty) assistant = assistant.copyWith(toolEvents: events);
-      if (events.any((event) => event.status == ToolEventStatus.completed) &&
+      if (events.any(isFinalToolOutcome) &&
           _activeConversationId == session.conversationId) {
         await _sendFollowupWithToolResults(
           session,
@@ -2639,9 +2657,10 @@ class ChatNotifier extends Notifier<ChatState> {
     required ModelInfo? selectedModel,
     required String effectiveModelId,
   }) async {
-    final completed = toolEvents
-        .where((e) => e.status == ToolEventStatus.completed)
-        .toList();
+    // Every call's outcome goes back to the model, failures and declined
+    // calls too: otherwise a round whose only call failed (a site that
+    // answers 403) ended the reply with nothing but the thinking.
+    final completed = toolEvents.where(isFinalToolOutcome).toList();
 
     // Synthesize stable tool-call IDs that match between the assistant
     // message's `tool_calls[].id` and the tool role message's `tool_call_id`.
@@ -2677,7 +2696,7 @@ class ChatNotifier extends Notifier<ChatState> {
         id: 'tool_${callId}_${e.timestamp.microsecondsSinceEpoch}',
         conversationId: previousAssistant.conversationId,
         role: MessageRole.tool,
-        content: e.result ?? e.error ?? '',
+        content: toolOutcomeForModel(e),
         createdAt: e.timestamp,
         status: MessageStatus.complete,
         toolCallId: callId,
@@ -2708,6 +2727,86 @@ class ChatNotifier extends Notifier<ChatState> {
           message,
       ...toolMessages,
     ];
+    await _continueReply(
+      origin,
+      previousAssistant,
+      messagesWithTools,
+      selectedModel,
+      effectiveModelId,
+      toolRounds: origin.toolRounds + 1,
+      finalAnswer: origin.toolRounds + 1 > GenerationSession.maxToolRounds,
+    );
+  }
+
+  /// Tool calls a model wrote inside its thinking instead of making them
+  /// (Qwen sometimes ends a reasoning-only reply with `<tool_call>` markup),
+  /// and the message without that markup.
+  ({Message message, List<ToolCallData> calls}) _callsInThinking(
+    Message message,
+  ) {
+    final thinking = message.reasoningContent;
+    if (thinking == null || !thinking.contains(inlineToolCallOpen)) {
+      return (message: message, calls: const []);
+    }
+    final split = extractInlineToolCalls(thinking);
+    if (split.calls.isEmpty) return (message: message, calls: const []);
+    return (
+      message: message.copyWith(reasoningContent: split.text),
+      calls: [
+        for (final call in split.calls)
+          ToolCallData(tool: call.name, arguments: call.arguments),
+      ],
+    );
+  }
+
+  /// A round ended with thinking only (no answer, no tool call): keep it as
+  /// part of the reply and ask once more, without tools, for the answer.
+  Future<void> _askForFinalAnswer(
+    GenerationSession origin,
+    Message thinkingOnly,
+    ModelInfo? selectedModel,
+    String effectiveModelId,
+  ) async {
+    final previous = _finalizeStreamMessage(
+      thinkingOnly.copyWith(
+        status: MessageStatus.complete,
+        isProcessing: false,
+      ),
+      stopReason: needsAnswerStopReason,
+      session: origin,
+    );
+    await _saveMessage(previous, persist: origin.persisted);
+    if (!ref.mounted ||
+        origin.cancelled ||
+        _activeConversationId != origin.conversationId) {
+      if (ref.mounted) _endSession(origin);
+      return;
+    }
+    await _continueReply(
+      origin,
+      previous,
+      [
+        for (final message in state.allMessages)
+          if (message.id == previous.id) previous else message,
+      ],
+      selectedModel,
+      effectiveModelId,
+      toolRounds: origin.toolRounds,
+      finalAnswer: true,
+    );
+  }
+
+  /// Starts the next round of a reply: a new assistant message continuing
+  /// [previousAssistant] in a new generation session.
+  Future<void> _continueReply(
+    GenerationSession origin,
+    Message previousAssistant,
+    List<Message> messagesWithTools,
+    ModelInfo? selectedModel,
+    String effectiveModelId, {
+    required int toolRounds,
+    required bool finalAnswer,
+  }) async {
     final continuationThreadOrder = MessageVariants.nextThreadOrder(
       messagesWithTools,
     );
@@ -2749,8 +2848,9 @@ class ChatNotifier extends Notifier<ChatState> {
             origin.chatService,
             countsAsPrompt: origin.countsAsPrompt && !origin.promptCounted,
           )
-          ..toolRounds = origin.toolRounds + 1
-          ..webContext = origin.webContext;
+          ..toolRounds = toolRounds
+          ..webContext = origin.webContext
+          ..finalAnswer = finalAnswer;
     await _runAssistantStream(
       session,
       continuationMessage,
@@ -2780,6 +2880,20 @@ class ChatNotifier extends Notifier<ChatState> {
             turnInstruction: isToolFollowup ? session.turnInstruction : null,
             webContext: isToolFollowup ? session.webContext : null,
           );
+    if (session.finalAnswer) {
+      // As a user turn: Qwen's template rejects a system message that
+      // isn't first.
+      messagesForApi.add(
+        Message(
+          id: 'final-answer-${assistantMessage.id}',
+          conversationId: assistantMessage.conversationId,
+          role: MessageRole.user,
+          content: GenerationSession.finalAnswerInstruction,
+          createdAt: DateTime.now(),
+          status: MessageStatus.complete,
+        ),
+      );
+    }
 
     if (!isToolFollowup &&
         _activeConversationId == assistantMessage.conversationId) {
@@ -2815,6 +2929,7 @@ class ChatNotifier extends Notifier<ChatState> {
       // `<tool_call>` markup as the answer.
       final toolsEnabled =
           mcpConfig.enabled &&
+          !session.finalAnswer &&
           (!isToolFollowup ||
               session.toolRounds <= GenerationSession.maxToolRounds);
       final integrations =
@@ -2989,9 +3104,35 @@ class ChatNotifier extends Notifier<ChatState> {
               final streamConvId = assistantMessage.conversationId;
               final isCurrentContext = _activeConversationId == streamConvId;
 
-              final hasReply = _hasReplyContent(streamingAssistantMessage);
+              if (toolsEnabled && collectedToolCalls.isEmpty) {
+                final thought = _callsInThinking(streamingAssistantMessage);
+                streamingAssistantMessage = thought.message;
+                collectedToolCalls.addAll(thought.calls);
+              }
               final hasCalls = toolsEnabled && collectedToolCalls.isNotEmpty;
-              final completed = hasReply || hasCalls;
+              final answered = streamingAssistantMessage.content
+                  .trim()
+                  .isNotEmpty;
+              if (!hasCalls &&
+                  !answered &&
+                  !session.finalAnswer &&
+                  _hasReplyContent(streamingAssistantMessage)) {
+                await _askForFinalAnswer(
+                  session,
+                  streamingAssistantMessage,
+                  selectedModel,
+                  effectiveModelId,
+                );
+                return;
+              }
+              // A final-answer round must answer; thinking alone isn't one.
+              final completed =
+                  hasCalls ||
+                  answered ||
+                  (!session.finalAnswer &&
+                      _hasReplyContent(streamingAssistantMessage));
+              final outOfRounds =
+                  session.toolRounds > GenerationSession.maxToolRounds;
               var finalMessage = _finalizeStreamMessage(
                 streamingAssistantMessage.copyWith(
                   status: completed
@@ -2999,14 +3140,21 @@ class ChatNotifier extends Notifier<ChatState> {
                       : MessageStatus.error,
                   errorMessage: completed
                       ? null
-                      : collectedToolCalls.isNotEmpty
-                      ? 'The model kept calling tools after '
-                            '${GenerationSession.maxToolRounds + 1} rounds, '
-                            'so the reply stopped. Try asking again.'
+                      : outOfRounds
+                      ? 'The model gave no final answer after '
+                            '${GenerationSession.maxToolRounds + 1} tool '
+                            'rounds. Try asking again.'
+                      : session.finalAnswer
+                      ? 'The model only thought and gave no answer. '
+                            'Try regenerating the response.'
                       : 'The model returned an empty reply. Try regenerating the response.',
                   isProcessing: false,
                 ),
-                stopReason: completed ? 'complete' : 'error',
+                stopReason: !completed
+                    ? 'error'
+                    : outOfRounds
+                    ? toolLimitStopReason
+                    : 'complete',
                 session: session,
               );
               if (hasCalls) {
