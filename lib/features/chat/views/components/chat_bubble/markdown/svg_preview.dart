@@ -146,6 +146,12 @@ SanitizedSvg _sanitize(String source, {required bool keepAnimation}) {
     if (parent == null) continue; // inside an element already removed
     final name = element.name.local.toLowerCase();
     final animation = _animationElements.contains(name);
+    if (animation &&
+        !keepAnimation &&
+        parent is XmlElement &&
+        !_animatesUnsafeAttribute(element)) {
+      _freezeFirstFrame(element, parent);
+    }
     if ((_blockedElements.contains(name) && !(keepAnimation && animation)) ||
         (animation && _animatesUnsafeAttribute(element)) ||
         (name == 'image' && !_safeDataImage.hasMatch(_href(element) ?? '')) ||
@@ -177,6 +183,43 @@ SanitizedSvg _sanitize(String source, {required bool keepAnimation}) {
       .where((t) => t.isNotEmpty)
       .firstOrNull;
   return SanitizedSvg._(svg: doc.toXmlString(), removed: removed, title: title);
+}
+
+/// Applies an animation's starting value to the element it animates, so the
+/// still picture matches the animation's first frame (what the web view
+/// shows when it starts). Skips animations that start later, motion paths,
+/// and values that point outside the picture.
+void _freezeFirstFrame(XmlElement animation, XmlElement target) {
+  final begin = (animation.getAttribute('begin') ?? '0').trim();
+  if (!RegExp(r'^0(\.0*)?(s|ms)?$').hasMatch(begin)) return;
+  final name = animation.name.local.toLowerCase();
+  // Motion paths, and animations aimed at another element by href.
+  if (name == 'animatemotion' || _href(animation) != null) return;
+  final attribute = animation.getAttribute('attributeName')?.trim();
+  final values = animation.getAttribute('values');
+  final first = name == 'set'
+      ? animation.getAttribute('to')
+      : values != null
+      ? values.split(';').first
+      : animation.getAttribute('from');
+  final value = first?.trim();
+  if (value == null || value.isEmpty) return;
+  if (_scriptish.hasMatch(value) || _externalUrl.hasMatch(value)) return;
+  if (name == 'animatetransform') {
+    final type = (animation.getAttribute('type') ?? 'translate').trim();
+    if (!RegExp(r'^(translate|scale|rotate|skewX|skewY)$').hasMatch(type)) {
+      return;
+    }
+    final own = target.getAttribute('transform');
+    final additive = animation.getAttribute('additive') == 'sum';
+    target.setAttribute(
+      'transform',
+      additive && own != null ? '$own $type($value)' : '$type($value)',
+    );
+    return;
+  }
+  if (attribute == null || attribute.isEmpty) return;
+  target.setAttribute(attribute, value);
 }
 
 /// SMIL that would change a link or an event handler.

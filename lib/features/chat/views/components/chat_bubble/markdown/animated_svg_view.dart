@@ -65,6 +65,9 @@ typedef SvgWebViewBuilder =
 /// How long the chat must stay still before animations resume.
 const svgResumeAfterScroll = Duration(milliseconds: 250);
 
+/// How long the still frame takes to fade out when the animation shows again.
+const svgCoverFade = Duration(milliseconds: 120);
+
 /// At most this many animated SVGs play at once; the rest show a still frame
 /// with a play button.
 const maxPlayingSvgs = 2;
@@ -112,13 +115,15 @@ class AnimatedSvgView extends StatefulWidget {
 class _AnimatedSvgViewState extends State<AnimatedSvgView> {
   bool _visible = true;
 
-  /// The chat is scrolling: show the still frame. A playing web view makes
-  /// Flutter re-raster the whole screen on each of its frames and move the
-  /// platform view on every scroll frame, which drops frames.
+  /// The chat is scrolling: show the still frame. A live web view makes
+  /// Flutter re-raster the whole screen on each of its frames (even when it
+  /// isn't painted) and move the platform view on every scroll frame, which
+  /// drops frames.
   bool _scrolling = false;
 
   /// The web view has drawn its page; until then the still frame covers it.
   bool _ready = false;
+
   Timer? _resume;
   ValueListenable<bool>? _scrollingNotifier;
   bool _userStarted = false;
@@ -162,6 +167,10 @@ class _AnimatedSvgViewState extends State<AnimatedSvgView> {
         if (mounted && _scrolling) setState(() => _scrolling = false);
       });
     }
+  }
+
+  void _onReady() {
+    if (mounted && !_ready) setState(() => _ready = true);
   }
 
   /// On screen when any part of it is inside the scroll view's viewport.
@@ -215,11 +224,14 @@ class _AnimatedSvgViewState extends State<AnimatedSvgView> {
     final aspect = svgAspectRatio(widget.svg.svg!);
     final ticking = TickerMode.valuesOf(context).enabled;
     final canPlay = _visible && ticking;
+    // Not while scrolling: even a hidden live web view costs a re-raster
+    // per animation frame.
     final playing = canPlay && !_scrolling && _claim();
     if (!playing) {
       _playing.remove(this);
       _ready = false;
     }
+    final covered = !playing || !_ready;
     // Waiting for a tap: reduce motion, or the others use the play slots.
     final showPlay =
         !playing && !_scrolling && (_reduceMotion || _evicted || canPlay);
@@ -241,36 +253,44 @@ class _AnimatedSvgViewState extends State<AnimatedSvgView> {
           key: const ValueKey('animated_svg'),
           width: width,
           height: height,
-          child: playing
-              ? Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    IgnorePointer(
-                      ignoring: !widget.interactive,
-                      child: AnimatedSvgView.webViewBuilder(
-                        context,
-                        animatedSvgHtml(
-                          widget.svg.animatedSvg!,
-                          zoomable: widget.interactive,
-                        ),
-                        zoomable: widget.interactive,
-                        onReady: () {
-                          if (mounted && !_ready) setState(() => _ready = true);
-                        },
-                      ),
+          // One stable tree: the still frame's widget must survive the
+          // switch between playing and paused, or flutter_svg reloads its
+          // picture and a blank frame flickers through.
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (playing)
+                IgnorePointer(
+                  key: const ValueKey('animated_svg_web'),
+                  ignoring: !widget.interactive,
+                  child: AnimatedSvgView.webViewBuilder(
+                    context,
+                    animatedSvgHtml(
+                      widget.svg.animatedSvg!,
+                      zoomable: widget.interactive,
                     ),
-                    // Covers the web view's blank first frames.
-                    if (!_ready)
-                      IgnorePointer(
-                        child: _StillFrame(
-                          svg: widget.svg,
-                          showPlay: false,
-                          onPlay: _play,
-                        ),
-                      ),
-                  ],
-                )
-              : _StillFrame(svg: widget.svg, showPlay: showPlay, onPlay: _play),
+                    zoomable: widget.interactive,
+                    onReady: _onReady,
+                  ),
+                ),
+              // Over the web view until its page has painted, then fades
+              // out so the hand-over doesn't jump.
+              IgnorePointer(
+                key: const ValueKey('animated_svg_still_layer'),
+                ignoring: playing,
+                child: AnimatedOpacity(
+                  key: const ValueKey('animated_svg_cover'),
+                  opacity: covered ? 1 : 0,
+                  duration: covered ? Duration.zero : svgCoverFade,
+                  child: _StillFrame(
+                    svg: widget.svg,
+                    showPlay: showPlay,
+                    onPlay: _play,
+                  ),
+                ),
+              ),
+            ],
+          ),
         );
       },
     );
@@ -357,7 +377,7 @@ class _SvgWebViewState extends State<_SvgWebView> {
         NavigationDelegate(
           // Give the page a moment to paint before the still frame lifts.
           onPageFinished: (_) =>
-              Future<void>.delayed(const Duration(milliseconds: 120), () {
+              Future<void>.delayed(const Duration(milliseconds: 200), () {
                 if (mounted) widget.onReady?.call();
               }),
           onNavigationRequest: (request) =>

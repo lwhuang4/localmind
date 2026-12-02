@@ -51,6 +51,29 @@ void main() {
       expect(hasSvgAnimation(result.svg!), isTrue, reason: 'CSS stays');
     });
 
+    test('the still picture is the first frame of the SMIL animation', () {
+      final still = sanitizeSvg(mommy).svg!;
+      // The exhaust puff starts small (r 4;12;4), not at its base r=8.
+      expect(still, contains('<circle cx="200" cy="232" r="4" fill="#FFB347"'));
+      expect(still, contains('transform="rotate(0 180 175)"'));
+      expect(still, contains('<circle cx="120" cy="25" r="2" opacity="0.3"'));
+    });
+
+    test('freezing skips late, linked and unsafe animations', () {
+      const svg = '''
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">
+  <rect id="a" width="1" height="1" fill="red"><animate attributeName="fill" values="blue;red" begin="2s" dur="1s"/></rect>
+  <rect id="b" width="1" height="1" fill="red"/><animate href="#b" attributeName="fill" values="green;red" dur="1s"/>
+  <rect id="c" width="1" height="1" fill="red"><animate attributeName="fill" values="url(https://evil.example/p);red" dur="1s"/></rect>
+  <rect id="d" width="1" height="1" fill="red"><set attributeName="fill" to="yellow"/></rect>
+</svg>''';
+      final still = sanitizeSvg(svg).svg!;
+      expect(still, isNot(contains('blue')));
+      expect(still, isNot(contains('green')));
+      expect(still, isNot(contains('evil')));
+      expect(still, contains('id="d" width="1" height="1" fill="yellow"'));
+    });
+
     test('static pictures have no animated copy', () {
       final panda = File(
         'test/features/chat/fixtures/panda-bike.svg',
@@ -217,15 +240,21 @@ void main() {
       await pump(tester, chat('${block(mommy)}\n\n${'More text.\n\n' * 40}'));
       expect(find.byKey(fakeWebView), findsOneWidget);
 
-      // Until the page has drawn, the still frame covers the web view.
-      final cover = find.descendant(
-        of: find.byKey(const ValueKey('animated_svg')),
-        matching: find.byKey(const ValueKey('animated_svg_still')),
-      );
-      expect(cover, findsOneWidget);
+      // Until the page has drawn, the still frame covers the web view;
+      // then it fades out.
+      double cover() => tester
+          .widget<AnimatedOpacity>(
+            find.byKey(const ValueKey('animated_svg_cover')),
+          )
+          .opacity;
+      expect(cover(), 1);
+      // The still picture's widget lives through pause and resume, so
+      // flutter_svg never reloads it (a reload flashed a blank frame).
+      final still = tester.element(find.byType(SafeSvg));
       ready!();
       await tester.pump();
-      expect(cover, findsNothing);
+      expect(cover(), 0);
+      await tester.pump(svgCoverFade);
 
       final gesture = await tester.startGesture(const Offset(400, 300));
       await gesture.moveBy(const Offset(0, -40));
@@ -236,11 +265,16 @@ void main() {
       expect(find.byKey(const ValueKey('animated_svg_play')), findsNothing);
       expect(AnimatedSvgView.playingCount, 0);
 
+      expect(cover(), 1, reason: 'still frame shows while scrolling');
+      expect(tester.element(find.byType(SafeSvg)), same(still));
+
       await gesture.up();
       await tester.pumpAndSettle();
       await tester.pump(svgResumeAfterScroll);
       await tester.pump();
       expect(find.byKey(fakeWebView), findsOneWidget, reason: 'resumed');
+      expect(cover(), 1, reason: 'covered until the new page has drawn');
+      expect(tester.element(find.byType(SafeSvg)), same(still));
     });
 
     testWidgets('stops while scrolled off screen', (tester) async {
