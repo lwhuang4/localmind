@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:hugeicons/hugeicons.dart';
@@ -56,7 +59,11 @@ typedef SvgWebViewBuilder =
       BuildContext context,
       String html, {
       required bool zoomable,
+      VoidCallback? onReady,
     });
+
+/// How long the chat must stay still before animations resume.
+const svgResumeAfterScroll = Duration(milliseconds: 250);
 
 /// At most this many animated SVGs play at once; the rest show a still frame
 /// with a play button.
@@ -104,6 +111,16 @@ class AnimatedSvgView extends StatefulWidget {
 
 class _AnimatedSvgViewState extends State<AnimatedSvgView> {
   bool _visible = true;
+
+  /// The chat is scrolling: show the still frame. A playing web view makes
+  /// Flutter re-raster the whole screen on each of its frames and move the
+  /// platform view on every scroll frame, which drops frames.
+  bool _scrolling = false;
+
+  /// The web view has drawn its page; until then the still frame covers it.
+  bool _ready = false;
+  Timer? _resume;
+  ValueListenable<bool>? _scrollingNotifier;
   bool _userStarted = false;
   bool _evicted = false;
   ScrollPosition? _position;
@@ -117,7 +134,10 @@ class _AnimatedSvgViewState extends State<AnimatedSvgView> {
     final position = Scrollable.maybeOf(context)?.position;
     if (position != _position) {
       _position?.removeListener(_checkVisible);
+      _scrollingNotifier?.removeListener(_onScrolling);
       _position = position?..addListener(_checkVisible);
+      _scrollingNotifier = position?.isScrollingNotifier
+        ?..addListener(_onScrolling);
     }
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkVisible());
   }
@@ -125,8 +145,23 @@ class _AnimatedSvgViewState extends State<AnimatedSvgView> {
   @override
   void dispose() {
     _position?.removeListener(_checkVisible);
+    _scrollingNotifier?.removeListener(_onScrolling);
+    _resume?.cancel();
     _playing.remove(this);
     super.dispose();
+  }
+
+  void _onScrolling() {
+    if (!mounted || widget.interactive) return;
+    if (_scrollingNotifier?.value ?? false) {
+      _resume?.cancel();
+      if (!_scrolling) setState(() => _scrolling = true);
+    } else {
+      _resume?.cancel();
+      _resume = Timer(svgResumeAfterScroll, () {
+        if (mounted && _scrolling) setState(() => _scrolling = false);
+      });
+    }
   }
 
   /// On screen when any part of it is inside the scroll view's viewport.
@@ -180,12 +215,14 @@ class _AnimatedSvgViewState extends State<AnimatedSvgView> {
     final aspect = svgAspectRatio(widget.svg.svg!);
     final ticking = TickerMode.valuesOf(context).enabled;
     final canPlay = _visible && ticking;
-    final playing = canPlay && _claim();
+    final playing = canPlay && !_scrolling && _claim();
     if (!playing) {
       _playing.remove(this);
+      _ready = false;
     }
     // Waiting for a tap: reduce motion, or the others use the play slots.
-    final showPlay = !playing && (_reduceMotion || _evicted || canPlay);
+    final showPlay =
+        !playing && !_scrolling && (_reduceMotion || _evicted || canPlay);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -205,16 +242,33 @@ class _AnimatedSvgViewState extends State<AnimatedSvgView> {
           width: width,
           height: height,
           child: playing
-              ? IgnorePointer(
-                  ignoring: !widget.interactive,
-                  child: AnimatedSvgView.webViewBuilder(
-                    context,
-                    animatedSvgHtml(
-                      widget.svg.animatedSvg!,
-                      zoomable: widget.interactive,
+              ? Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    IgnorePointer(
+                      ignoring: !widget.interactive,
+                      child: AnimatedSvgView.webViewBuilder(
+                        context,
+                        animatedSvgHtml(
+                          widget.svg.animatedSvg!,
+                          zoomable: widget.interactive,
+                        ),
+                        zoomable: widget.interactive,
+                        onReady: () {
+                          if (mounted && !_ready) setState(() => _ready = true);
+                        },
+                      ),
                     ),
-                    zoomable: widget.interactive,
-                  ),
+                    // Covers the web view's blank first frames.
+                    if (!_ready)
+                      IgnorePointer(
+                        child: _StillFrame(
+                          svg: widget.svg,
+                          showPlay: false,
+                          onPlay: _play,
+                        ),
+                      ),
+                  ],
                 )
               : _StillFrame(svg: widget.svg, showPlay: showPlay, onPlay: _play),
         );
@@ -273,15 +327,17 @@ Widget _platformWebView(
   BuildContext context,
   String html, {
   required bool zoomable,
-}) => _SvgWebView(html: html, zoomable: zoomable);
+  VoidCallback? onReady,
+}) => _SvgWebView(html: html, zoomable: zoomable, onReady: onReady);
 
 /// System web view with JavaScript, file and content access, geolocation and
 /// every navigation off; the page's CSP blocks all network loads.
 class _SvgWebView extends StatefulWidget {
-  const _SvgWebView({required this.html, required this.zoomable});
+  const _SvgWebView({required this.html, required this.zoomable, this.onReady});
 
   final String html;
   final bool zoomable;
+  final VoidCallback? onReady;
 
   @override
   State<_SvgWebView> createState() => _SvgWebViewState();
@@ -299,6 +355,11 @@ class _SvgWebViewState extends State<_SvgWebView> {
       ..enableZoom(widget.zoomable)
       ..setNavigationDelegate(
         NavigationDelegate(
+          // Give the page a moment to paint before the still frame lifts.
+          onPageFinished: (_) =>
+              Future<void>.delayed(const Duration(milliseconds: 120), () {
+                if (mounted) widget.onReady?.call();
+              }),
           onNavigationRequest: (request) =>
               request.url.startsWith('about:') ||
                   request.url.startsWith('data:')

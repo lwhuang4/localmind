@@ -24,14 +24,17 @@ const fakeWebView = ValueKey('fake_web_view');
 
 void main() {
   final pages = <String>[];
+  VoidCallback? ready;
 
   setUp(() {
     pages.clear();
     AnimatedSvgView.resetPlaying();
-    AnimatedSvgView.webViewBuilder = (context, html, {required zoomable}) {
-      pages.add(html);
-      return ColoredBox(key: fakeWebView, color: const Color(0xFF00FF00));
-    };
+    AnimatedSvgView.webViewBuilder =
+        (context, html, {required zoomable, onReady}) {
+          pages.add(html);
+          ready = onReady;
+          return ColoredBox(key: fakeWebView, color: const Color(0xFF00FF00));
+        };
   });
   tearDown(AnimatedSvgView.resetPlaying);
 
@@ -210,6 +213,36 @@ void main() {
       expect(find.byKey(const ValueKey('animated_svg_play')), findsOneWidget);
     });
 
+    testWidgets('shows the still frame while the chat scrolls', (tester) async {
+      await pump(tester, chat('${block(mommy)}\n\n${'More text.\n\n' * 40}'));
+      expect(find.byKey(fakeWebView), findsOneWidget);
+
+      // Until the page has drawn, the still frame covers the web view.
+      final cover = find.descendant(
+        of: find.byKey(const ValueKey('animated_svg')),
+        matching: find.byKey(const ValueKey('animated_svg_still')),
+      );
+      expect(cover, findsOneWidget);
+      ready!();
+      await tester.pump();
+      expect(cover, findsNothing);
+
+      final gesture = await tester.startGesture(const Offset(400, 300));
+      await gesture.moveBy(const Offset(0, -40));
+      await tester.pump();
+      await gesture.moveBy(const Offset(0, -40));
+      await tester.pump();
+      expect(find.byKey(fakeWebView), findsNothing, reason: 'paused');
+      expect(find.byKey(const ValueKey('animated_svg_play')), findsNothing);
+      expect(AnimatedSvgView.playingCount, 0);
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+      await tester.pump(svgResumeAfterScroll);
+      await tester.pump();
+      expect(find.byKey(fakeWebView), findsOneWidget, reason: 'resumed');
+    });
+
     testWidgets('stops while scrolled off screen', (tester) async {
       await pump(tester, chat(block(mommy), before: 3000));
       expect(find.byKey(fakeWebView), findsNothing);
@@ -219,7 +252,8 @@ void main() {
         find.byType(SingleChildScrollView),
         const Offset(0, -3000),
       );
-      await tester.pump();
+      await tester.pumpAndSettle();
+      await tester.pump(svgResumeAfterScroll);
       await tester.pump();
       expect(find.byKey(fakeWebView), findsOneWidget);
 
