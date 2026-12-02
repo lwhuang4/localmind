@@ -54,10 +54,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _inputFocusNode.addListener(() => setState(() {}));
-    _scrollController.addListener(
-      () => _autoScroll.onScrollChanged(_scrollController),
-    );
-    _autoScroll = ChatAutoScrollController();
+    _autoScroll = ChatAutoScrollController()..attach(_scrollController);
   }
 
   @override
@@ -74,6 +71,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _scrollController.dispose();
+    _autoScroll.dispose();
     _inputFocusNode.dispose();
     super.dispose();
   }
@@ -252,9 +250,6 @@ class _ChatBody extends ConsumerWidget {
     final isLoading = ref.watch(chatProvider.select((s) => s.isLoading));
     final messages = ref.watch(chatProvider.select((s) => s.messages));
     final isStreaming = ref.watch(chatProvider.select((s) => s.isStreaming));
-    final streamingLength = ref.watch(
-      chatProvider.select((s) => s.streamingMessage?.content.length ?? 0),
-    );
     final errorMessage = ref.watch(chatProvider.select((s) => s.errorMessage));
     final selectedModel = ref.watch(selectedModelProvider);
     final connectionStatus = ref.watch(connectionStatusProvider);
@@ -273,17 +268,15 @@ class _ChatBody extends ConsumerWidget {
         ? 0.0
         : systemBottomInset + _tokenIndicatorRowHeight;
 
-    final needsScroll = autoScroll.checkAndUpdate(
-      messageCount: messages.length,
-      streamingLength: streamingLength,
+    String? lastUserMessageId;
+    for (final m in messages) {
+      if (m.role == MessageRole.user) lastUserMessageId = m.id;
+    }
+    autoScroll.update(
+      conversationId: activeConversation?.id,
+      lastUserMessageId: lastUserMessageId,
       isStreaming: isStreaming,
     );
-    if (needsScroll) {
-      autoScroll.scheduleAutoScroll(
-        controller: scrollController,
-        streaming: isStreaming,
-      );
-    }
 
     return Column(
       children: [
@@ -331,22 +324,33 @@ class _ChatBody extends ConsumerWidget {
                 : const BoxDecoration(),
             child: Stack(
               children: [
-                MessageArea(
-                  isLoading: isLoading,
-                  messages: messages,
-                  activeConversation: activeConversation,
-                  errorMessage: errorMessage,
-                  selectedModel: selectedModel,
-                  isStreaming: isStreaming,
-                  scrollController: scrollController,
-                  effectiveBottomInset: effectiveBottomInset,
-                  keyboardBottomInset: keyboardBottomInset,
-                  onModelPicker: onModelPicker,
+                NotificationListener<Notification>(
+                  onNotification: autoScroll.handleNotification,
+                  child: MessageArea(
+                    isLoading: isLoading,
+                    messages: messages,
+                    activeConversation: activeConversation,
+                    errorMessage: errorMessage,
+                    selectedModel: selectedModel,
+                    isStreaming: isStreaming,
+                    scrollController: scrollController,
+                    autoScroll: autoScroll,
+                    effectiveBottomInset: effectiveBottomInset,
+                    keyboardBottomInset: keyboardBottomInset,
+                    onModelPicker: onModelPicker,
+                  ),
                 ),
                 ChatBottomBar(
                   isStreaming: isStreaming,
                   keyboardBottomInset: keyboardBottomInset,
                   inputFocusNode: inputFocusNode,
+                ),
+                NewTextBelowButton(
+                  autoScroll: autoScroll,
+                  bottom:
+                      keyboardBottomInset +
+                      (keyboardBottomInset > 0 ? 0 : effectiveBottomInset) +
+                      newTextButtonGap,
                 ),
               ],
             ),

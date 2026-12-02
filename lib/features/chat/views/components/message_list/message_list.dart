@@ -9,12 +9,14 @@ import 'package:localmind/features/conversations/providers/conversation_provider
 import 'package:localmind/l10n/app_localizations.dart';
 import 'package:localmind/features/chat/utils/tool_turns.dart';
 import 'package:localmind/features/settings/data/models/app_settings.dart';
+import '../chat_auto_scroll_controller.dart';
 import '../chat_bubble.dart';
 
 class MessageList extends StatelessWidget {
   const MessageList({
     super.key,
     required this.scrollController,
+    this.autoScroll,
     required this.messages,
     required this.allMessages,
     required this.isStreaming,
@@ -35,6 +37,9 @@ class MessageList extends StatelessWidget {
   });
 
   final ScrollController scrollController;
+
+  /// Told which message the streaming reply starts below.
+  final ChatAutoScrollController? autoScroll;
   final List<Message> messages;
   final List<Message> allMessages;
   final bool isStreaming;
@@ -57,6 +62,7 @@ class MessageList extends StatelessWidget {
   Widget build(BuildContext context) {
     return _MessageListConsumer(
       scrollController: scrollController,
+      autoScroll: autoScroll,
       messages: messages,
       allMessages: allMessages,
       isStreaming: isStreaming,
@@ -81,6 +87,7 @@ class MessageList extends StatelessWidget {
 class _MessageListConsumer extends ConsumerStatefulWidget {
   const _MessageListConsumer({
     required this.scrollController,
+    this.autoScroll,
     required this.messages,
     required this.allMessages,
     required this.isStreaming,
@@ -101,6 +108,9 @@ class _MessageListConsumer extends ConsumerStatefulWidget {
   });
 
   final ScrollController scrollController;
+
+  /// Told which message the streaming reply starts below.
+  final ChatAutoScrollController? autoScroll;
   final List<Message> messages;
   final List<Message> allMessages;
   final bool isStreaming;
@@ -171,6 +181,13 @@ class _MessageListConsumerState extends ConsumerState<_MessageListConsumer> {
     final streamingMessage = ref.watch(
       chatProvider.select((s) => s.streamingMessage),
     );
+    String? lastUserId;
+    for (final m in widget.messages) {
+      if (m.role == MessageRole.user) lastUserId = m.id;
+    }
+    widget.autoScroll?.lastUserMessageKey = lastUserId == null
+        ? null
+        : _messageKeys.putIfAbsent(lastUserId, GlobalKey.new);
 
     return _MessageList(
       scrollController: widget.scrollController,

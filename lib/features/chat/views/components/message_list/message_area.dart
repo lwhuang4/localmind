@@ -1,3 +1,4 @@
+import 'package:localmind/features/chat/views/components/chat_auto_scroll_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
@@ -28,6 +29,7 @@ class MessageArea extends ConsumerWidget {
     required this.selectedModel,
     required this.isStreaming,
     required this.scrollController,
+    this.autoScroll,
     required this.effectiveBottomInset,
     required this.keyboardBottomInset,
     required this.onModelPicker,
@@ -40,6 +42,7 @@ class MessageArea extends ConsumerWidget {
   final dynamic selectedModel;
   final bool isStreaming;
   final ScrollController scrollController;
+  final ChatAutoScrollController? autoScroll;
   final double effectiveBottomInset;
   final double keyboardBottomInset;
   final VoidCallback onModelPicker;
@@ -144,6 +147,7 @@ class MessageArea extends ConsumerWidget {
 
     return MessageList(
       scrollController: scrollController,
+      autoScroll: autoScroll,
       messages: messages,
       allMessages: ref.watch(chatProvider.select((s) => s.allMessages)),
       isStreaming: isStreaming,
