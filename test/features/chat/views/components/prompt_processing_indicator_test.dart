@@ -276,6 +276,39 @@ void main() {
       expect(find.textContaining('Generating'), findsOneWidget);
       expect(find.textContaining('tok/s'), findsOneWidget);
     });
+
+    testWidgets('speed counts the thinking tokens, not answer characters', (
+      tester,
+    ) async {
+      // 10 s since the first (thinking) token, 790 deltas streamed: most of
+      // them thinking, then a short answer.
+      await tester.pumpWidget(
+        _host(
+          chatState: ChatState(
+            liveGeneration: LiveGeneration(
+              phase: LiveGenerationPhase.generating,
+              startedAt: DateTime.now().subtract(const Duration(seconds: 12)),
+              estimatedPrefillMs: 1000,
+              firstTokenAt: DateTime.now().subtract(
+                const Duration(seconds: 10),
+              ),
+              streamedDeltas: 790,
+            ),
+            streamingMessage: Message(
+              id: 'm1',
+              conversationId: 'c1',
+              role: MessageRole.assistant,
+              content: '<svg viewBox="0 0 200 200">' * 10,
+              reasoningContent: 'Plan the panda and the bike. ' * 50,
+              createdAt: DateTime.now(),
+              status: MessageStatus.streaming,
+            ),
+          ),
+        ),
+      );
+
+      expect(find.textContaining('79 tok/s'), findsOneWidget);
+    });
   });
 
   group('composer status line', () {

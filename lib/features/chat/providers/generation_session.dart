@@ -111,10 +111,24 @@ class GenerationSession {
   DateTime? startTime;
   DateTime? firstTokenTime;
 
+  /// Text deltas (answer and thinking) received so far: about one token
+  /// each on llama.cpp, Ollama and most OpenAI-compatible servers.
+  int streamedDeltas = 0;
+
   void resetStreamMetrics() {
     stats = null;
     startTime = DateTime.now();
     firstTokenTime = null;
+    streamedDeltas = 0;
+  }
+
+  /// Decode speed when the server reports token counts but no speed: from
+  /// the first token, so prompt processing doesn't halve it.
+  double? tokensPerSecondFor(int? tokens, DateTime end) {
+    final from = firstTokenTime ?? startTime;
+    if (tokens == null || tokens <= 0 || from == null) return null;
+    final ms = end.difference(from).inMilliseconds;
+    return ms > 0 ? tokens / (ms / 1000) : null;
   }
 
   /// Records the first token of the reply. Returns true only on the first

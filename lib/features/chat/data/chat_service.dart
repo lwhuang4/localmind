@@ -229,6 +229,45 @@ class ChatStats {
   });
 }
 
+/// Merges the token counts an OpenAI-compatible stream reports into
+/// [previous]: `usage` (sent when the request asks for
+/// `stream_options.include_usage`) and llama.cpp's `timings`, whose
+/// `predicted_per_second` is the server's own decode speed.
+ChatStats? openAIStreamStats(Map<String, dynamic> chunk, ChatStats? previous) {
+  final usage = chunk['usage'];
+  final timings = chunk['timings'];
+  if (usage is! Map && timings is! Map) return previous;
+  int? asInt(Object? v) => v is num ? v.toInt() : null;
+  double? asDouble(Object? v) => v is num ? v.toDouble() : null;
+
+  var input = previous?.inputTokens;
+  var output = previous?.totalOutputTokens;
+  var reasoning = previous?.reasoningOutputTokens;
+  var tps = previous?.tokensPerSecond;
+  if (timings is Map) {
+    input = asInt(timings['prompt_n']) ?? input;
+    output = asInt(timings['predicted_n']) ?? output;
+    tps = asDouble(timings['predicted_per_second']) ?? tps;
+  }
+  if (usage is Map) {
+    input = asInt(usage['prompt_tokens']) ?? input;
+    output = asInt(usage['completion_tokens']) ?? output;
+    final details = usage['completion_tokens_details'];
+    if (details is Map) {
+      reasoning = asInt(details['reasoning_tokens']) ?? reasoning;
+    }
+  }
+  if (output == null) return previous;
+  return ChatStats(
+    inputTokens: input ?? 0,
+    totalOutputTokens: output,
+    reasoningOutputTokens: reasoning,
+    tokensPerSecond: tps != null && tps > 0 ? tps : null,
+    timeToFirstTokenSeconds: previous?.timeToFirstTokenSeconds,
+    modelLoadTimeSeconds: previous?.modelLoadTimeSeconds,
+  );
+}
+
 class LMStudioChatService implements ChatService {
   final Dio _dio;
   final bool imageCompressionEnabled;
@@ -755,6 +794,9 @@ class OpenAICompatibleChatService implements ChatService {
       if (params.sendTopP) 'top_p': params.topP,
       'max_tokens': params.maxTokens,
       'stream': true,
+      // Real token counts at the end of the stream (usage), so the reply's
+      // speed isn't estimated from characters.
+      'stream_options': {'include_usage': true},
     };
     _applyOpenAICompatibleReasoningControl(body, params);
 
@@ -774,7 +816,7 @@ class OpenAICompatibleChatService implements ChatService {
     );
 
     try {
-      final response = await _dio.post<ResponseBody>(
+      Future<Response<ResponseBody>> post() => _dio.post<ResponseBody>(
         server.chatEndpoint,
         data: body,
         options: Options(
@@ -786,6 +828,17 @@ class OpenAICompatibleChatService implements ChatService {
         ),
         cancelToken: _cancelToken,
       );
+      Response<ResponseBody> response;
+      try {
+        response = await post();
+      } on DioException catch (e) {
+        // Some OpenAI-compatible servers reject stream_options: ask again
+        // without it (a 400 for another reason just fails the same way).
+        if (e.response?.statusCode != 400) rethrow;
+        body.remove('stream_options');
+        response = await post();
+      }
+      ChatStats? streamStats;
 
       final stream = response.data!.stream.cast<List<int>>().transform(
         utf8.decoder,
@@ -837,12 +890,16 @@ class OpenAICompatibleChatService implements ChatService {
                 );
                 Log.debug('OpenAICompatible: Received [DONE]');
                 yield* _toolCallResponses(toolAdapter, inlineToolCalls);
-                yield const ChatResponse(type: ChatResponseType.done);
+                yield ChatResponse(
+                  type: ChatResponseType.done,
+                  stats: streamStats,
+                );
                 return;
               }
               try {
                 final json = jsonDecode(data) as Map<String, dynamic>;
                 toolAdapter.consumeDynamicChunk(json);
+                streamStats = openAIStreamStats(json, streamStats);
 
                 // Check for errors in the response
                 if (json['error'] != null) {
@@ -930,6 +987,9 @@ class OpenAICompatibleChatService implements ChatService {
       // Flush any tool calls accumulated without a [DONE] marker (e.g.
       // connection drop or server crash before sending [DONE]).
       yield* _toolCallResponses(toolAdapter, inlineToolCalls);
+      yield ChatResponse(type: ChatResponseType.done, stats: streamStats);
+      Log.debug('OpenAICompatible: Stream ended');
+      return;
     } catch (e) {
       Log.error('OpenAICompatible connection error: $e');
       yield ChatResponse(
@@ -940,9 +1000,6 @@ class OpenAICompatibleChatService implements ChatService {
     } finally {
       _timeoutTimer?.cancel();
     }
-
-    yield const ChatResponse(type: ChatResponseType.done);
-    Log.debug('OpenAICompatible: Stream ended');
   }
 
   @override

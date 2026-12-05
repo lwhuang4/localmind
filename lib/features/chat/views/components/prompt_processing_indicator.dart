@@ -230,7 +230,11 @@ class ComposerLiveStatus extends ConsumerWidget {
           ),
         );
         final thinking = outputChars == 0 && reasoningChars > 0;
-        final tokens = (outputChars / 4).round();
+        // The clock runs from the first thinking token, so thinking counts.
+        final tokens = liveTokenEstimate(
+          deltas: live.streamedDeltas,
+          chars: outputChars + reasoningChars,
+        );
         final tps = elapsedMs > 0 ? tokens / (elapsedMs / 1000) : 0.0;
         return LiveStatusLine(
           key: const ValueKey('live_status_generating'),
@@ -342,4 +346,12 @@ String formatLiveDuration(int ms) {
   if (ms < 60000) return '${(ms / 1000).toStringAsFixed(1)}s';
   final seconds = ms ~/ 1000;
   return '${seconds ~/ 60}m ${(seconds % 60).toString().padLeft(2, '0')}s';
+}
+
+/// Tokens streamed so far, while the reply is still coming. Servers send
+/// about one token per delta, so the delta count is used; when deltas are
+/// clearly much longer than a token, characters / 4 is used instead.
+int liveTokenEstimate({required int deltas, required int chars}) {
+  if (deltas > 0 && chars <= deltas * 12) return deltas;
+  return (chars / 4).round();
 }
