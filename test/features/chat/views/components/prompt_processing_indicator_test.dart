@@ -277,10 +277,8 @@ void main() {
       expect(find.textContaining('tok/s'), findsOneWidget);
     });
 
-    testWidgets('speed counts the thinking tokens, not answer characters', (
-      tester,
-    ) async {
-      // 10 s since the first (thinking) token, 790 deltas streamed: most of
+    testWidgets('speed counts the thinking tokens too', (tester) async {
+      // 10 s since the first (thinking) token, 790 tokens streamed: most of
       // them thinking, then a short answer.
       await tester.pumpWidget(
         _host(
@@ -292,7 +290,7 @@ void main() {
               firstTokenAt: DateTime.now().subtract(
                 const Duration(seconds: 10),
               ),
-              streamedDeltas: 790,
+              streamedTokens: 790,
             ),
             streamingMessage: Message(
               id: 'm1',
@@ -323,6 +321,7 @@ void main() {
               startedAt: DateTime.now().subtract(const Duration(seconds: 3)),
               estimatedPrefillMs: 500,
               firstTokenAt: DateTime.now().subtract(const Duration(seconds: 2)),
+              streamedTokens: 100,
             ),
             streamingMessage: Message(
               id: 'm1',

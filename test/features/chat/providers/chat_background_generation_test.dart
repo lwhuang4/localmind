@@ -10,6 +10,7 @@ import 'package:localmind/core/services/chat_background_service.dart';
 import 'package:localmind/features/chat/data/chat_service.dart';
 import 'package:localmind/features/chat/data/models/chat_parameters.dart';
 import 'package:localmind/features/chat/data/models/message.dart' show Message;
+import 'package:localmind/features/chat/data/token_rate_calibration.dart';
 import 'package:localmind/features/chat/data/tools/tool_definition.dart';
 import 'package:localmind/features/chat/data/tools/tool_registry.dart';
 import 'package:localmind/features/chat/providers/chat_mcp_providers.dart';
@@ -587,6 +588,76 @@ void main() {
       (m) => m.role == MessageRole.tool,
     );
     expect(toolMessage.content, 'Created picture 2 (128×96) from picture 1.');
+  });
+
+  test('the live token count does not depend on how the server splits '
+      'its stream', () async {
+    final reply = List.filled(
+      40,
+      '<path d="M10 20 C 30 40, 50 60, 70 80" stroke="#222"/> ',
+    ).join();
+    List<String> split(List<int> sizes) {
+      final parts = <String>[];
+      for (var i = 0, k = 0; i < reply.length; k++) {
+        final end = (i + sizes[k % sizes.length]).clamp(0, reply.length);
+        parts.add(reply.substring(i, end));
+        i = end;
+      }
+      return parts;
+    }
+
+    // About 2 characters a token: one token a delta (llama.cpp), about six
+    // (TensorFold), and a mix of both.
+    final streams = {
+      'one token per delta': split([2]),
+      'six tokens per delta': split([12]),
+      'mixed': split([2, 12, 6, 2, 2, 17]),
+    };
+    final counts = <String, int>{};
+    await notifier.loadConversation(_conversationA);
+    for (final MapEntry(:key, :value) in streams.entries) {
+      await notifier.sendMessage('Draw it.');
+      await _pump();
+      for (final part in value) {
+        chatService.emit(part);
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      counts[key] = container.read(chatProvider).liveGeneration!.streamedTokens;
+      await chatService.finish();
+      await _pump();
+    }
+
+    // The same reply over the same 10 s: the same rate within 15 %.
+    final rates = counts.map((key, tokens) => MapEntry(key, tokens / 10));
+    final reference = rates['one token per delta']!;
+    expect(reference, greaterThan(0));
+    for (final MapEntry(:key, :value) in rates.entries) {
+      expect(value, closeTo(reference, reference * 0.15), reason: key);
+    }
+  });
+
+  test('a finished reply teaches the server\'s characters per token', () async {
+    await notifier.loadConversation(_conversationA);
+    await notifier.sendMessage('Draw it.');
+    await _pump();
+    chatService.emitReasoning('x' * 200);
+    chatService.emit('y' * 400);
+    chatService.controllers.last.add(
+      const ChatResponse(
+        type: ChatResponseType.done,
+        stats: ChatStats(inputTokens: 12, totalOutputTokens: 300),
+      ),
+    );
+    await chatService.finish();
+    await _pump();
+
+    final key = TokenRateCalibration.keyFor('remote', 'model');
+    expect(
+      container.read(tokenRateCalibrationProvider).charsPerToken(key),
+      2.0,
+    );
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString(TokenRateCalibration.prefsKey), contains(key));
   });
 
   test('a tool call written inside the thinking is run', () async {

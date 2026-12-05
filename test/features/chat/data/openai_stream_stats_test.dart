@@ -9,7 +9,8 @@ import 'package:localmind/features/chat/data/chat_service.dart';
 import 'package:localmind/features/chat/data/models/chat_parameters.dart';
 import 'package:localmind/features/chat/data/models/message.dart';
 import 'package:localmind/features/chat/providers/generation_session.dart';
-import 'package:localmind/features/chat/views/components/prompt_processing_indicator.dart';
+import 'package:localmind/features/chat/data/token_rate_calibration.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:localmind/features/servers/data/models/server.dart';
 
 /// Answers each request with [lines] as an SSE stream; the first
@@ -184,13 +185,32 @@ void main() {
     expect(session.tokensPerSecondFor(null, end), isNull);
   });
 
-  test('live token count uses deltas and counts the thinking', () {
-    // The captured AXN run: 800 tokens in 800 deltas (MTP on), 1677
-    // characters of SVG, i.e. 2.1 characters a token, so characters / 4
-    // showed about half the speed.
-    expect(liveTokenEstimate(deltas: 800, chars: 1677), 800);
-    // A server sending whole sentences per delta: characters / 4.
-    expect(liveTokenEstimate(deltas: 10, chars: 4000), 1000);
-    expect(liveTokenEstimate(deltas: 0, chars: 400), 100);
+  group('TokenRateCalibration', () {
+    test('counts text, learnt from usage, per server and model', () {
+      final rates = TokenRateCalibration();
+      const tf = 'aigate|qwen3.8-flash-next-iq4_xs';
+      // Before any usage: 3 characters a token.
+      expect(rates.estimate(tf, 3072), 1024);
+      // The captured TensorFold run: 1500 tokens in 3072 characters
+      // (284 deltas, 5.3 tokens each).
+      rates.record(tf, tokens: 1500, chars: 3072);
+      expect(rates.estimate(tf, 3072), 1500);
+      // Other servers and models keep their own rate.
+      expect(rates.charsPerToken('aigate|qwen4-35b-a3b'), 3.0);
+      // Newer replies move it half way.
+      rates.record(tf, tokens: 1000, chars: 4000);
+      expect(rates.charsPerToken(tf), closeTo((2.048 + 4) / 2, 0.001));
+      rates.record(tf, tokens: 0, chars: 10);
+      expect(rates.charsPerToken(tf), closeTo(3.024, 0.001));
+    });
+
+    test('rates survive a restart', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      TokenRateCalibration(prefs).record('s|m', tokens: 100, chars: 250);
+      expect(TokenRateCalibration(prefs).charsPerToken('s|m'), 2.5);
+      await prefs.setString(TokenRateCalibration.prefsKey, 'not json');
+      expect(TokenRateCalibration(prefs).charsPerToken('s|m'), 3.0);
+    });
   });
 }

@@ -111,15 +111,14 @@ class GenerationSession {
   DateTime? startTime;
   DateTime? firstTokenTime;
 
-  /// Text deltas (answer and thinking) received so far: about one token
-  /// each on llama.cpp, Ollama and most OpenAI-compatible servers.
-  int streamedDeltas = 0;
+  /// Set once this reply's token counts taught [TokenRateCalibration].
+  bool rateRecorded = false;
 
   void resetStreamMetrics() {
     stats = null;
     startTime = DateTime.now();
     firstTokenTime = null;
-    streamedDeltas = 0;
+    rateRecorded = false;
   }
 
   /// Decode speed when the server reports token counts but no speed: from

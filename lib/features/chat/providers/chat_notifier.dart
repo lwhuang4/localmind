@@ -53,6 +53,7 @@ import 'image_reading_providers.dart';
 import 'message_selection_provider.dart';
 import 'model_selection_providers.dart';
 import 'tooling_providers.dart';
+import '../data/token_rate_calibration.dart';
 import '../data/tools/image/image_tool_provider.dart';
 import 'turn_instruction_provider.dart';
 import 'web_search_next_provider.dart';
@@ -232,15 +233,28 @@ class ChatNotifier extends Notifier<ChatState> {
     );
   }
 
-  /// The status bar's live state with [session]'s delta count, for the
-  /// live speed.
-  LiveGeneration? _withStreamedDeltas(GenerationSession session) {
+  /// The status bar's live state with the tokens [session] streamed so
+  /// far, for the live speed.
+  LiveGeneration? _withStreamedTokens(
+    GenerationSession session,
+    Message streaming,
+  ) {
     final current = state.liveGeneration;
     if (current == null || current.phase != LiveGenerationPhase.generating) {
       return current;
     }
-    return current.copyWith(streamedDeltas: session.streamedDeltas);
+    return current.copyWith(
+      streamedTokens: ref
+          .read(tokenRateCalibrationProvider)
+          .estimate(
+            TokenRateCalibration.keyFor(session.server.id, streaming.modelId),
+            _streamedChars(streaming),
+          ),
+    );
   }
+
+  static int _streamedChars(Message message) =>
+      message.content.length + (message.reasoningContent?.length ?? 0);
 
   /// Freezes the final throughput numbers on the status bar once [session]
   /// produced [finalMessage].
@@ -412,6 +426,16 @@ class ChatNotifier extends Notifier<ChatState> {
     final tps =
         effectiveStats?.tokensPerSecond ??
         session?.tokensPerSecondFor(outputTokens, now);
+    if (session != null && outputTokens != null && !session.rateRecorded) {
+      session.rateRecorded = true;
+      ref
+          .read(tokenRateCalibrationProvider)
+          .record(
+            TokenRateCalibration.keyFor(session.server.id, msg.modelId),
+            tokens: outputTokens,
+            chars: _streamedChars(msg),
+          );
+    }
 
     return msg.copyWith(
       tokenCount: outputTokens ?? msg.tokenCount,
@@ -1311,7 +1335,10 @@ class ChatNotifier extends Notifier<ChatState> {
           if (isCurrentContext) {
             state = state.copyWith(
               streamingMessage: streamingAssistantMessage,
-              liveGeneration: _withStreamedDeltas(session),
+              liveGeneration: _withStreamedTokens(
+                session,
+                streamingAssistantMessage,
+              ),
             );
           }
         }
@@ -1343,7 +1370,6 @@ class ChatNotifier extends Notifier<ChatState> {
                 switch (response.type) {
                   case ChatResponseType.message:
                     if (response.content?.isNotEmpty ?? false) {
-                      session.streamedDeltas++;
                       if (session.noteFirstToken()) _markFirstToken(session);
                     }
                     streamingAssistantMessage = streamingAssistantMessage
@@ -1370,7 +1396,6 @@ class ChatNotifier extends Notifier<ChatState> {
                     break;
                   case ChatResponseType.reasoning:
                     if (response.reasoningContent?.isNotEmpty ?? false) {
-                      session.streamedDeltas++;
                       if (session.noteFirstToken()) _markFirstToken(session);
                     }
                     reasoningContent += response.reasoningContent ?? '';
@@ -2998,7 +3023,10 @@ class ChatNotifier extends Notifier<ChatState> {
         if (_activeConversationId == assistantMessage.conversationId) {
           state = state.copyWith(
             streamingMessage: streamingAssistantMessage,
-            liveGeneration: _withStreamedDeltas(session),
+            liveGeneration: _withStreamedTokens(
+              session,
+              streamingAssistantMessage,
+            ),
           );
         }
       }
@@ -3031,7 +3059,6 @@ class ChatNotifier extends Notifier<ChatState> {
               switch (response.type) {
                 case ChatResponseType.message:
                   if (response.content?.isNotEmpty ?? false) {
-                    session.streamedDeltas++;
                     if (session.noteFirstToken()) _markFirstToken(session);
                   }
                   var delta = response.content ?? '';
@@ -3064,7 +3091,6 @@ class ChatNotifier extends Notifier<ChatState> {
                   break;
                 case ChatResponseType.reasoning:
                   if (response.reasoningContent?.isNotEmpty ?? false) {
-                    session.streamedDeltas++;
                     if (session.noteFirstToken()) _markFirstToken(session);
                   }
                   reasoningContent += response.reasoningContent ?? '';
