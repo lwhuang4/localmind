@@ -13,7 +13,7 @@ class LiveGeneration {
     this.outputTokens,
     this.tokensPerSecond,
     this.generationTimeMs,
-    this.streamedDeltas = 0,
+    this.streamedTokens = 0,
   });
 
   final LiveGenerationPhase phase;
@@ -31,8 +31,9 @@ class LiveGeneration {
   final double? tokensPerSecond;
   final int? generationTimeMs;
 
-  /// Text deltas (answer and thinking) streamed so far.
-  final int streamedDeltas;
+  /// Tokens (answer and thinking) streamed so far, estimated with
+  /// [TokenRateCalibration].
+  final int streamedTokens;
 
   LiveGeneration copyWith({
     LiveGenerationPhase? phase,
@@ -45,7 +46,7 @@ class LiveGeneration {
     int? outputTokens,
     double? tokensPerSecond,
     int? generationTimeMs,
-    int? streamedDeltas,
+    int? streamedTokens,
   }) {
     return LiveGeneration(
       phase: phase ?? this.phase,
@@ -59,7 +60,7 @@ class LiveGeneration {
       outputTokens: outputTokens ?? this.outputTokens,
       tokensPerSecond: tokensPerSecond ?? this.tokensPerSecond,
       generationTimeMs: generationTimeMs ?? this.generationTimeMs,
-      streamedDeltas: streamedDeltas ?? this.streamedDeltas,
+      streamedTokens: streamedTokens ?? this.streamedTokens,
     );
   }
 }

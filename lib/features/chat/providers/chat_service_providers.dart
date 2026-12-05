@@ -12,7 +12,10 @@ import 'package:localmind/features/on_device/data/on_device_gemma_service.dart';
 import 'package:localmind/features/on_device/data/on_device_llama_service.dart';
 import 'package:localmind/features/on_device/data/models/on_device_model.dart';
 import 'package:localmind/features/on_device/data/on_device_mlx_service.dart';
+import 'package:localmind/core/providers/storage_providers.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../data/chat_service.dart';
+import '../data/token_rate_calibration.dart';
 import '../data/image_generation_service.dart';
 import '../data/smart_reply_service.dart';
 import '../data/title_generation_service.dart';
@@ -134,4 +137,16 @@ final smartReplyServiceProvider = Provider<SmartReplyService>((ref) {
 
 final titleGenerationServiceProvider = Provider<TitleGenerationService>((ref) {
   return TitleGenerationService();
+});
+
+/// Learnt tokens-per-delta and characters-per-token per server and model,
+/// for the live tok/s (kept on this device only).
+final tokenRateCalibrationProvider = Provider<TokenRateCalibration>((ref) {
+  SharedPreferences? prefs;
+  try {
+    prefs = ref.read(sharedPreferencesProvider);
+  } catch (_) {
+    // Tests without stored preferences keep the rates in memory.
+  }
+  return TokenRateCalibration(prefs);
 });
