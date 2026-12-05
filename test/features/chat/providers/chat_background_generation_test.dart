@@ -552,6 +552,43 @@ void main() {
     expect(chatService.offeredTools.last, isNotEmpty);
   });
 
+  test('a picture a tool makes shows with its round of the reply', () async {
+    await notifier.loadConversation(_conversationA);
+    mcpTools.enabled = true;
+    mcpTools.result = 'Created picture 2 (128×96) from picture 1.';
+    mcpTools.attachments = ['/data/attachments/generated-image-ab12.png'];
+    container.read(chatMcpConfigProvider.notifier).setEnabled(true);
+    await notifier.sendMessage('Upscale it.');
+    await _pump();
+    chatService.controllers.last.add(
+      ChatResponse(
+        type: ChatResponseType.toolCall,
+        toolCall: ToolCallData(tool: 'lookup', arguments: const {}),
+      ),
+    );
+    await chatService.finish();
+    for (var i = 0; i < 5; i++) {
+      await _pump();
+      if (container.read(chatProvider).pendingToolApproval != null) {
+        notifier.approveTool(true);
+      }
+    }
+
+    expect(chatService.requests, hasLength(2), reason: 'follow-up sent');
+    final round = container
+        .read(chatProvider)
+        .allMessages
+        .firstWhere((m) => m.toolCalls?.isNotEmpty ?? false);
+    expect(round.attachmentPaths, [
+      '/data/attachments/generated-image-ab12.png',
+    ]);
+    expect(round.toolEvents!.last.attachments, hasLength(1));
+    final toolMessage = chatService.requests.last.lastWhere(
+      (m) => m.role == MessageRole.tool,
+    );
+    expect(toolMessage.content, 'Created picture 2 (128×96) from picture 1.');
+  });
+
   test('a tool call written inside the thinking is run', () async {
     await notifier.loadConversation(_conversationA);
     mcpTools.enabled = true;
@@ -1119,6 +1156,9 @@ class _TestMcpToolProvider implements ToolProvider {
 
   /// When set, every call fails with this error.
   String? failWith;
+
+  /// Files a successful call reports it made (pictures).
+  List<String> attachments = const [];
   final executed = <String>[];
 
   @override
@@ -1140,7 +1180,10 @@ class _TestMcpToolProvider implements ToolProvider {
   ) async {
     executed.add(name);
     if (failWith case final error?) return ToolExecutionResult.failure(error);
-    return ToolExecutionResult.success(respond?.call(name, args) ?? result);
+    return ToolExecutionResult.success(
+      respond?.call(name, args) ?? result,
+      attachments: attachments,
+    );
   }
 }
 

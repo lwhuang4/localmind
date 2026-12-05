@@ -42,11 +42,16 @@ const _riskyWords = {
   'write',
 };
 
+/// Built-in tools whose names sound risky but aren't.
+const _safeTools = {'image.edit', 'image.upscale'};
+
 /// Whether [toolName] looks like it writes, deletes or sends. Tools carry
 /// no read-only flag, so this reads the verbs in the name:
 /// `calendar.create_event` is risky, `calendar.list_events` is not. ("add"
 /// is left out: `calc.add` adds numbers.)
 bool isRiskyTool(String toolName) {
+  // The picture tools only make new files; the original is never changed.
+  if (_safeTools.contains(toolName)) return false;
   final words = toolName
       .replaceAllMapped(RegExp('([a-z0-9])([A-Z])'), (m) => '${m[1]} ${m[2]}')
       .toLowerCase()

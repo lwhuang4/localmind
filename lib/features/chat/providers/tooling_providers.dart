@@ -1,5 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
+
 import '../../../core/providers/app_providers.dart';
+import '../../../core/providers/storage_providers.dart';
+import '../../../core/services/generated_image_files.dart';
 import '../data/tools/tool_registry.dart';
 import '../data/tools/builtin_tool_provider.dart';
 import '../data/tools/calendar_service.dart';
@@ -11,6 +17,7 @@ import '../data/tools/web/web_search_client.dart';
 import '../data/tools/web/web_search_service.dart';
 import '../data/tools/web/web_sources.dart';
 import '../data/tools/web/web_tool_provider.dart';
+import '../data/tools/image/image_tool_provider.dart';
 
 final mcpServerManagerProvider = Provider<McpServerManager>((ref) {
   // Built once: rebuilding would drop every live server connection, so the
@@ -73,6 +80,23 @@ final webSourceLedgerProvider = Provider<WebSourceLedger>(
   (ref) => WebSourceLedger(),
 );
 
+/// image.upscale and image.edit. Kept for the app's life: the chat sets its
+/// pictures on it before each round.
+final imageToolProviderProvider = Provider<ImageToolProvider>((ref) {
+  Directory? appDirectory;
+  final provider = ImageToolProvider(
+    attachmentsDirectory: () async {
+      appDirectory ??= await ref.read(storageDirectoryProvider.future);
+      return Directory(p.join(appDirectory!.path, 'attachments'));
+    },
+    resolvePath: (path) => appDirectory == null
+        ? path
+        : GeneratedImageFiles(appDirectory!).resolvePath(path),
+  );
+  ref.onDispose(provider.status.dispose);
+  return provider;
+});
+
 final toolRegistryProvider = Provider<ToolRegistry>((ref) {
   final mcpServerManager = ref.watch(mcpServerManagerProvider);
   return ToolRegistry(
@@ -83,6 +107,7 @@ final toolRegistryProvider = Provider<ToolRegistry>((ref) {
         enabled: ref.watch(settingsProvider.select((s) => s.webSearchEnabled)),
         ledger: ref.watch(webSourceLedgerProvider),
       ),
+      ref.watch(imageToolProviderProvider),
       McpToolProvider(serverManager: mcpServerManager),
     ],
   );

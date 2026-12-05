@@ -612,8 +612,10 @@ class LMStudioChatService implements ChatService {
   }
 
   Future<List<Map<String, dynamic>>> _imageItemsFor(Message m) async {
-    final paths = m.attachmentPaths ?? const <String>[];
     final items = <Map<String, dynamic>>[];
+    // Pictures on the reply's side (made by a tool) aren't sent back.
+    if (m.role != MessageRole.user) return items;
+    final paths = m.attachmentPaths ?? const <String>[];
     for (final path in paths) {
       if (!AttachmentHelpers.isImagePath(path)) continue;
       try {
@@ -1178,7 +1180,10 @@ class OllamaChatService implements ChatService {
         continue;
       }
 
-      if (!AttachmentHelpers.isImagePath(path)) continue;
+      // Pictures on the reply's side (made by a tool) aren't sent back.
+      if (!AttachmentHelpers.isImagePath(path) || m.role != MessageRole.user) {
+        continue;
+      }
 
       try {
         final file = File(path);

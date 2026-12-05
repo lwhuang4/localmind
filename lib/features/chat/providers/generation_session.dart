@@ -93,6 +93,12 @@ class GenerationSession {
   /// Set once the reply is cancelled or replaced; late events are ignored.
   bool cancelled = false;
 
+  /// The chat's pictures as numbered for the image tools this round.
+  List<String> chatImages = const [];
+
+  /// Stops work a tool started for this reply (a picture job).
+  void Function()? onDetach;
+
   /// Set once the prompt has been counted, so it is never counted twice.
   bool promptCounted = false;
 
@@ -157,6 +163,7 @@ class GenerationSession {
   Future<void> detach() async {
     cancelled = true;
     imageCancelToken?.cancel();
+    onDetach?.call();
     cancelUiTimer();
     final sub = subscription;
     subscription = null;

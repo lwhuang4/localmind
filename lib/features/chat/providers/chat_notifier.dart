@@ -53,6 +53,7 @@ import 'image_reading_providers.dart';
 import 'message_selection_provider.dart';
 import 'model_selection_providers.dart';
 import 'tooling_providers.dart';
+import '../data/tools/image/image_tool_provider.dart';
 import 'turn_instruction_provider.dart';
 import 'web_search_next_provider.dart';
 import '../utils/message_variants.dart';
@@ -68,8 +69,11 @@ class PendingToolApproval {
 }
 
 bool shouldIncludeMessageInChatContext(Message message) {
+  // A tool round stays, pictures and all: its calls pair with the tool
+  // results that follow it.
   if (message.role == MessageRole.assistant &&
       message.content.trim().isEmpty &&
+      (message.toolCalls?.isEmpty ?? true) &&
       (message.status == MessageStatus.error ||
           message.attachmentPaths?.any(AttachmentHelpers.isImagePath) ==
               true)) {
@@ -304,13 +308,20 @@ class ChatNotifier extends Notifier<ChatState> {
   /// Tools offered to the model this turn. Waits briefly for MCP servers that
   /// are still connecting (e.g. right after launch) so their tools are not
   /// silently missing from the first message.
-  Future<List<ToolDefinition>> _toolsForTurn(bool mcpEnabled) async {
+  Future<List<ToolDefinition>> _toolsForTurn(
+    bool mcpEnabled,
+    GenerationSession session,
+    List<Message> messages,
+  ) async {
     if (!mcpEnabled) return const [];
     await ref
         .read(chatMcpConfigProvider.notifier)
         .connectionsReady
         .timeout(const Duration(seconds: 10), onTimeout: () {});
     if (!ref.mounted) return const [];
+    // The image tools are offered only when the chat has a picture.
+    session.chatImages = chatImagePaths(messages);
+    ref.read(imageToolProviderProvider).chatImages = session.chatImages;
     return ref.read(toolRegistryProvider).listTools();
   }
 
@@ -1266,7 +1277,11 @@ class ChatNotifier extends Notifier<ChatState> {
             ? activeIntegrations
             : null;
 
-        final tools = await _toolsForTurn(mcpConfig.enabled);
+        final tools = await _toolsForTurn(
+          mcpConfig.enabled,
+          session,
+          messagesForApi,
+        );
         final requestMessages = await _readImagesIfNeeded(
           server,
           messagesForApi,
@@ -2573,6 +2588,9 @@ class ChatNotifier extends Notifier<ChatState> {
       }
 
       if (clientCalls.isNotEmpty && ref.mounted && !session.cancelled) {
+        final imageTools = ref.read(imageToolProviderProvider)
+          ..chatImages = session.chatImages;
+        session.onDetach = imageTools.cancel;
         final loop = ToolExecutionLoop(
           adapter: createAdapterForServerType(session.server.type),
           registry: ref.read(toolRegistryProvider),
@@ -2604,15 +2622,33 @@ class ChatNotifier extends Notifier<ChatState> {
             }
           },
         );
-        final result = await loop.run(
-          initialUserMessage: userContent,
-          assistantContent: assistant.content,
-          preParsedCalls: clientCalls,
-        );
+        final ToolLoopResult result;
+        try {
+          result = await loop.run(
+            initialUserMessage: userContent,
+            assistantContent: assistant.content,
+            preParsedCalls: clientCalls,
+          );
+        } finally {
+          session.onDetach = null;
+        }
         events.addAll(result.events);
       }
 
-      if (!ref.mounted || session.cancelled) return null;
+      // Pictures the tools made show with this round of the reply.
+      final made = [for (final event in events) ...?event.attachments];
+      if (!ref.mounted || session.cancelled) {
+        for (final path in made) {
+          await GeneratedImageFiles.discard(File(path));
+        }
+        return null;
+      }
+      if (made.isNotEmpty) {
+        session.chatImages = [...session.chatImages, ...made];
+        assistant = assistant.copyWith(
+          attachmentPaths: [...?assistant.attachmentPaths, ...made],
+        );
+      }
       if (events.isNotEmpty) assistant = assistant.copyWith(toolEvents: events);
       if (events.any(isFinalToolOutcome) &&
           _activeConversationId == session.conversationId) {
@@ -2937,7 +2973,7 @@ class ChatNotifier extends Notifier<ChatState> {
           ? activeIntegrations
           : null;
 
-      final tools = await _toolsForTurn(toolsEnabled);
+      final tools = await _toolsForTurn(toolsEnabled, session, messagesForApi);
       final collectedToolCalls = <ToolCallData>[];
 
       bool stateNeedsUpdate = false;

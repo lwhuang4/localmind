@@ -166,6 +166,8 @@ void main() {
       'web.fetch',
       'location.get_current_location',
       'calc.add',
+      'image.edit',
+      'image.upscale',
     ]) {
       expect(isRiskyTool(safe), isFalse, reason: safe);
     }

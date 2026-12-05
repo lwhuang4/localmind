@@ -18,6 +18,7 @@ import 'package:localmind/features/chat/data/tools/web/web_sources.dart';
 import 'markdown/web_image.dart';
 import 'tool_bubble/tool_activity_line.dart';
 import 'tool_bubble/tool_timeline.dart';
+import 'tool_bubble/image_tool_progress.dart';
 import 'chat_error_display.dart';
 import 'attachment_list.dart';
 import '../../../data/image_generation_service.dart';
@@ -130,6 +131,7 @@ class AssistantBubble extends StatelessWidget {
               )
             else if (message.content.trim().isNotEmpty)
               MarkdownContent(content: message.content, isDark: isDark),
+            if (isStreaming) const ImageToolProgress(),
             if (message.stopReason == toolLimitStopReason && !isStreaming)
               Padding(
                 key: const ValueKey('tool_limit_note'),

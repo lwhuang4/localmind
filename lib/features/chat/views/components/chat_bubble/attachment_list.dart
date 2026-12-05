@@ -68,6 +68,8 @@ class _AttachmentItem extends StatelessWidget {
             file,
             width: 120,
             height: 120,
+            // Decoded small: a picture can be 16 MP.
+            cacheWidth: 360,
             fit: BoxFit.cover,
             errorBuilder: (context, error, stackTrace) =>
                 _FilePlaceholder(fileName: fileName),

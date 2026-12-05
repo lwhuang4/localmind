@@ -4,11 +4,16 @@ import androidx.annotation.NonNull
 import android.app.ActivityManager
 import android.app.role.RoleManager
 import android.content.ActivityNotFoundException
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
+import android.os.Handler
+import android.os.Looper
+import android.provider.MediaStore
 import android.util.Log
 import android.view.WindowInsets
 import com.ryanheise.audioservice.AudioServiceActivity
@@ -20,6 +25,7 @@ class MainActivity : AudioServiceActivity() {
     private val LOCAL_API_CHANNEL = "localmind/local_api"
     private val MEMORY_CHANNEL = "localmind/device_memory"
     private val ASSISTANT_CHANNEL = "localmind/android_assistant"
+    private val GALLERY_CHANNEL = "localmind/gallery"
 
     private var assistantChannel: MethodChannel? = null
     private var pendingAssistantInvocation = false
@@ -175,6 +181,26 @@ class MainActivity : AudioServiceActivity() {
             }
         }
 
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, GALLERY_CHANNEL).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "saveImage" -> {
+                    val path = call.argument<String>("path")
+                    val name = call.argument<String>("name")
+                    val mimeType = call.argument<String>("mimeType") ?: "image/png"
+                    if (path == null || name == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                        result.success(false)
+                        return@setMethodCallHandler
+                    }
+                    val main = Handler(Looper.getMainLooper())
+                    Thread {
+                        val saved = saveToGallery(appContext, path, name, mimeType)
+                        main.post { result.success(saved) }
+                    }.start()
+                }
+                else -> result.notImplemented()
+            }
+        }
+
         assistantChannel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             ASSISTANT_CHANNEL
@@ -285,5 +311,30 @@ class MainActivity : AudioServiceActivity() {
     companion object {
         // Only touched on the main thread, like ChatForegroundService's holds.
         private var nativeWorkActive = false
+    }
+
+    // Copies a picture into Pictures/LocalMind (Android 10+, no permission).
+    private fun saveToGallery(context: Context, path: String, name: String, mimeType: String): Boolean {
+        val resolver = context.contentResolver
+        val values = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, name)
+            put(MediaStore.Images.Media.MIME_TYPE, mimeType)
+            put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/LocalMind")
+            put(MediaStore.Images.Media.IS_PENDING, 1)
+        }
+        val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return false
+        return try {
+            resolver.openOutputStream(uri)?.use { out ->
+                java.io.File(path).inputStream().use { it.copyTo(out) }
+            } ?: throw java.io.IOException("no output stream")
+            values.clear()
+            values.put(MediaStore.Images.Media.IS_PENDING, 0)
+            resolver.update(uri, values, null, null)
+            true
+        } catch (e: Exception) {
+            Log.w("LocalMind", "Saving to the gallery failed", e)
+            resolver.delete(uri, null, null)
+            false
+        }
     }
 }

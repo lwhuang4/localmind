@@ -21,6 +21,9 @@ class ToolEvent {
   final String? error;
   final int? durationMs;
 
+  /// Files the call made (pictures), added to the reply's attachments.
+  final List<String>? attachments;
+
   const ToolEvent({
     required this.eventId,
     required this.timestamp,
@@ -32,6 +35,7 @@ class ToolEvent {
     this.result,
     this.error,
     this.durationMs,
+    this.attachments,
   });
 
   factory ToolEvent.requested({
@@ -62,6 +66,7 @@ class ToolEvent {
       'result': result,
       'error': error,
       'durationMs': durationMs,
+      if (attachments != null) 'attachments': attachments,
     };
   }
 
@@ -79,6 +84,7 @@ class ToolEvent {
       result: map['result'],
       error: map['error'],
       durationMs: map['durationMs'],
+      attachments: (map['attachments'] as List?)?.cast<String>(),
     );
   }
 }

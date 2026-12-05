@@ -173,7 +173,7 @@ class ToolExecutionLoop {
       try {
         final result = await registry
             .execute(call.name, call.arguments)
-            .timeout(toolTimeout);
+            .timeout(toolDefinition?.timeout ?? toolTimeout);
 
         stopwatch.stop();
 
@@ -191,6 +191,7 @@ class ToolExecutionLoop {
             result: result.success ? result.output : null,
             error: result.success ? null : result.error,
             durationMs: stopwatch.elapsedMilliseconds,
+            attachments: result.attachments.isEmpty ? null : result.attachments,
           ),
         );
       } catch (e) {
