@@ -169,6 +169,14 @@ class ChatNotifier extends Notifier<ChatState> {
   String? get _activeConversationId =>
       _currentConversationId ?? _ephemeralConversationId;
 
+  /// Voice mode owns its own reading while it runs; normal chat reads use
+  /// the plain TTS controls. Never builds the provider just to ask.
+  bool _voiceModeActiveNow() {
+    if (!ref.exists(voiceModeProvider)) return false;
+    final voice = ref.read(voiceModeProvider);
+    return voice.isActive || voice.phase != VoiceModePhase.idle;
+  }
+
   bool get _isInMemoryChat => state.isTemporary;
 
   /// Reply generating for the open chat, if any.
@@ -624,6 +632,14 @@ class ChatNotifier extends Notifier<ChatState> {
       _clearPendingApproval();
     }
     if (!ref.mounted) return;
+    // Opening another chat ends the reading (PerfTrack READ ALOUD), except
+    // while voice mode is managing the reading itself.
+    final leavingChat =
+        _activeConversationId != null &&
+        _activeConversationId != conversation.id;
+    if (leavingChat && !_voiceModeActiveNow()) {
+      unawaited(ref.read(ttsProvider.notifier).stop());
+    }
     _currentConversationId = conversation.id;
     ref.read(smartReplyServiceProvider).reset();
     state = state.copyWith(
@@ -1131,6 +1147,12 @@ class ChatNotifier extends Notifier<ChatState> {
       ref.read(stt.sttProvider.notifier).stopListening();
     } catch (_) {
       // STT may not be initialised — non-fatal.
+    }
+
+    // Sending ends the reading in progress (PerfTrack READ ALOUD), except
+    // while voice mode is managing the reading itself.
+    if (!_voiceModeActiveNow()) {
+      unawaited(ref.read(ttsProvider.notifier).stop());
     }
 
     final trimmedContent = content.trim();

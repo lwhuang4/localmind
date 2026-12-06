@@ -237,6 +237,19 @@ void main() {
     expect(container.read(settingsProvider).hapticFeedbackEnabled, !before);
   });
 
+  testWidgets('the read-new-replies-aloud row saves the setting', (
+    tester,
+  ) async {
+    final container = await _pump(tester);
+    expect(container.read(settingsProvider).autoSpeakEnabled, isFalse);
+    final row = find.text('Read new replies aloud');
+    await tester.ensureVisible(row);
+    await tester.pumpAndSettle();
+    await tester.tap(row);
+    await tester.pump();
+    expect(container.read(settingsProvider).autoSpeakEnabled, isTrue);
+  });
+
   testWidgets('the phone engine can get a saved Chinese voice', (tester) async {
     final container = await _pump(
       tester,

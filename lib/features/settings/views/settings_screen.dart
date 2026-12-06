@@ -235,6 +235,12 @@ class _SettingsViewsState extends ConsumerState<SettingsViews> {
       key: _sectionKeys[_SettingsSection.voice],
       title: l10n.settings_section_voice,
       children: [
+        _ToggleSetting(
+          label: l10n.auto_speak_replies,
+          description: l10n.auto_speak_replies_desc,
+          value: settings.autoSpeakEnabled,
+          onChanged: notifier.setAutoSpeakEnabled,
+        ),
         _EngineDropdown(
           current: settings.ttsEngine,
           onChanged: notifier.setTtsEngine,

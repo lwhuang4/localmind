@@ -266,4 +266,16 @@ void main() {
     expect(find.textContaining('wakes another assistant'), findsNothing);
     expect(container.read(settingsProvider).wakePhrase, 'hey jarvis');
   });
+
+  testWidgets('the read-new-replies-aloud switch is saved', (tester) async {
+    final (container, prefs) = await _pumpPage(tester);
+    expect(container.read(settingsProvider).autoSpeakEnabled, isFalse);
+    await tester.tap(find.byKey(const ValueKey('auto_speak_replies')));
+    await tester.pumpAndSettle();
+    expect(container.read(settingsProvider).autoSpeakEnabled, isTrue);
+    expect(
+      AppSettings.fromJson(prefs.getString('appSettings')!).autoSpeakEnabled,
+      isTrue,
+    );
+  });
 }

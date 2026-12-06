@@ -4,6 +4,7 @@ import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_audio/just_audio.dart';
@@ -103,6 +104,23 @@ void main() {
       await notifier.stop();
     },
   );
+
+  test('the app going to the background stops the reading', () async {
+    await notifier.speak(multiChunkText);
+    final load = await player.loadStarted.future;
+    load.complete(const Duration(milliseconds: 100));
+    await player.playStarted.future;
+    expect(container.read(ttsProvider).isSpeaking, isTrue);
+
+    TestWidgetsFlutterBinding.instance.handleAppLifecycleStateChanged(
+      AppLifecycleState.paused,
+    );
+    for (var i = 0; i < 10; i++) {
+      await Future<void>.delayed(Duration.zero);
+    }
+
+    expect(container.read(ttsProvider).isSpeaking, isFalse);
+  });
 }
 
 void _fakeWorker(SendPort responses) {

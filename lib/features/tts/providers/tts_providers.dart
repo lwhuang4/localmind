@@ -7,6 +7,7 @@ import 'package:audio_session/audio_session.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 
@@ -295,6 +296,16 @@ class TtsNotifier extends Notifier<TtsState> {
     });
 
     _setupWorkerListener();
+
+    // Reading ends when the app goes to the background (PerfTrack READ
+    // ALOUD); a screen turning off lands here as paused/hidden too. Voice
+    // mode keeps managing its own reading.
+    final lifecycle = AppLifecycleListener(
+      onHide: _stopForBackground,
+      onPause: _stopForBackground,
+      onDetach: _stopForBackground,
+    );
+    ref.onDispose(lifecycle.dispose);
 
     ref.onDispose(() {
       _workerPortCompleter?.completeError(StateError('Disposed'));
@@ -1278,6 +1289,12 @@ class TtsNotifier extends Notifier<TtsState> {
   Future<void> stop() {
     _speakRequestId++;
     return _stopPlayback();
+  }
+
+  void _stopForBackground() {
+    if (!state.isSpeaking || _isStopping) return;
+    if (_voiceModeActive()) return;
+    unawaited(stop());
   }
 
   Future<void> _stopPlayback({String? error}) =>

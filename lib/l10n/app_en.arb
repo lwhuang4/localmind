@@ -1292,6 +1292,14 @@
   "@read_aloud": {
     "description": "Read aloud action"
   },
+  "auto_speak_replies": "Read new replies aloud",
+  "@auto_speak_replies": {
+    "description": "Auto-speak switch label"
+  },
+  "auto_speak_replies_desc": "Reads each new reply aloud when it's finished, while the chat is on screen (code and tables are skipped). It stops when the app goes to the background or the screen turns off. Stop, sending a message or opening another chat ends it.",
+  "@auto_speak_replies_desc": {
+    "description": "Auto-speak switch help text"
+  },
   "stop_reading": "Stop Reading",
   "@stop_reading": {
     "description": "Stop reading action"

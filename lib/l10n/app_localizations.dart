@@ -1989,6 +1989,18 @@ abstract class AppLocalizations {
   /// **'Read aloud'**
   String get read_aloud;
 
+  /// Auto-speak switch label
+  ///
+  /// In en, this message translates to:
+  /// **'Read new replies aloud'**
+  String get auto_speak_replies;
+
+  /// Auto-speak switch help text
+  ///
+  /// In en, this message translates to:
+  /// **'Reads each new reply aloud when it\'s finished, while the chat is on screen (code and tables are skipped). It stops when the app goes to the background or the screen turns off. Stop, sending a message or opening another chat ends it.'**
+  String get auto_speak_replies_desc;
+
   /// Stop reading action
   ///
   /// In en, this message translates to:

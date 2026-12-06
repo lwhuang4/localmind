@@ -71,6 +71,7 @@ class VoiceInputPage extends ConsumerWidget {
     l10n.talk_over_engine,
     l10n.wake_word,
     l10n.wake_phrase,
+    l10n.auto_speak_replies,
     l10n.keep_screen_on_in_chat,
   ];
 
@@ -189,6 +190,13 @@ class VoiceInputPage extends ConsumerWidget {
               ),
             ),
           const WakeWordSettings(),
+          SwitchListTile(
+            key: const ValueKey('auto_speak_replies'),
+            title: Text(l10n.auto_speak_replies),
+            subtitle: Text(l10n.auto_speak_replies_desc),
+            value: settings.autoSpeakEnabled,
+            onChanged: notifier.setAutoSpeakEnabled,
+          ),
           SwitchListTile(
             key: const ValueKey('keep_screen_on_in_chat'),
             title: Text(l10n.keep_screen_on_in_chat),

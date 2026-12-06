@@ -1126,6 +1126,13 @@ class AppLocalizationsBn extends AppLocalizations {
   String get read_aloud => 'জোরে পড়ুন';
 
   @override
+  String get auto_speak_replies => 'Read new replies aloud';
+
+  @override
+  String get auto_speak_replies_desc =>
+      'Reads each new reply aloud when it\'s finished, while the chat is on screen (code and tables are skipped). It stops when the app goes to the background or the screen turns off. Stop, sending a message or opening another chat ends it.';
+
+  @override
   String get stop_reading => 'পড়া বন্ধ করুন';
 
   @override
