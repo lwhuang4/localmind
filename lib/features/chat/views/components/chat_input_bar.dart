@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -19,6 +20,7 @@ import '../../../saved_messages/views/components/saved_message_picker_sheet.dart
 import '../../../servers/providers/server_providers.dart';
 import '../../../stt/providers/stt_providers.dart';
 import '../../../stt/utils/stt_error_messages.dart';
+import '../../../stt/utils/dictation_text.dart';
 import '../../../tts/providers/tts_providers.dart';
 import '../../../voice_mode/providers/voice_mode_provider.dart';
 import '../../providers/chat_providers.dart';
@@ -110,7 +112,9 @@ class ChatInputBarState extends ConsumerState<ChatInputBar>
   /// of the normal tap/short-hold actions.
   late AnimationController _holdProgressController;
 
-  String _preSpeechText = '';
+  /// Where dictated words go (text before / after the cursor when listening
+  /// started); null when not dictating.
+  DictationSnapshot? _dictation;
   String? _lastStreamingConversationId;
 
   @override
@@ -398,27 +402,53 @@ class ChatInputBarState extends ConsumerState<ChatInputBar>
     ref.read(appHapticsProvider).light();
 
     if (isListening) {
+      _dictation = null;
       await stt.stopListening();
     } else {
-      _preSpeechText = _controller.text;
-
-      await stt.startListening(onResult: _onSpeechResult);
+      await _startDictation();
     }
   }
 
-  void _onSpeechResult(String words) {
-    if (words.isEmpty || !mounted) return;
-    setState(() {
-      if (_preSpeechText.isEmpty) {
-        _controller.text = words;
-      } else {
-        _controller.text = '$_preSpeechText $words';
-      }
+  /// Starts listening; words go where the cursor is now.
+  Future<void> _startDictation() async {
+    _dictation = DictationSnapshot.of(_controller.value);
+    await ref
+        .read(sttProvider.notifier)
+        .startListening(onResult: _onSpeechResult, onFinal: _onSpeechFinal);
+  }
 
-      _controller.selection = TextSelection.fromPosition(
-        TextPosition(offset: _controller.text.length),
+  void _onSpeechResult(String words) {
+    _insertDictation(words, isFinal: false);
+  }
+
+  void _onSpeechFinal(String words) {
+    _insertDictation(words, isFinal: true);
+    // The next words (after a pause) go after these.
+    if (mounted && _dictation != null) {
+      _dictation = DictationSnapshot.of(_controller.value);
+    }
+  }
+
+  void _insertDictation(String words, {required bool isFinal}) {
+    final dictation = _dictation;
+    if (words.isEmpty || !mounted || dictation == null) return;
+    final spoken = ref.read(settingsProvider).dictationSpokenPunctuation;
+    setState(() {
+      _controller.value = dictation.apply(
+        words,
+        spokenPunctuation: spoken,
+        isFinal: isFinal,
       );
     });
+  }
+
+  /// Typing while dictating: stop listening, so a late result can't
+  /// overwrite what was typed (PerfTrack does the same).
+  void _onUserEdit(String _) {
+    setState(() {});
+    if (_dictation == null || !ref.read(sttProvider).isListening) return;
+    _dictation = null;
+    unawaited(ref.read(sttProvider.notifier).stopListening());
   }
 
   Widget _buildMicButton(bool isListening, ThemeData theme) {
@@ -979,8 +1009,6 @@ class ChatInputBarState extends ConsumerState<ChatInputBar>
       final sttActive = ref.read(sttProvider).isListening;
       if (!shouldAutoSpeak || voiceActive || ttsSpeaking || sttActive) return;
 
-      _preSpeechText = _controller.text;
-      final preSpeechText = _preSpeechText;
       Future.microtask(() async {
         // Small delay so the OS finishes releasing the audio session before
         // we ask for the microphone again.
@@ -988,13 +1016,7 @@ class ChatInputBarState extends ConsumerState<ChatInputBar>
         if (!mounted) return;
         if (ref.read(sttProvider).isListening) return;
         if (ref.read(isStreamingProvider)) return;
-        await ref
-            .read(sttProvider.notifier)
-            .startListening(onResult: _onSpeechResult);
-        // Ensure _preSpeechText didn't drift while the async chain ran.
-        if (mounted && _preSpeechText == preSpeechText) {
-          _preSpeechText = _controller.text;
-        }
+        await _startDictation();
       });
     });
 
@@ -1215,7 +1237,7 @@ class ChatInputBarState extends ConsumerState<ChatInputBar>
                             enableSuggestions: true,
                             autocorrect: true,
                             enableIMEPersonalizedLearning: true,
-                            onChanged: (_) => setState(() {}),
+                            onChanged: _onUserEdit,
                             style: TextStyle(
                               fontSize: 16,
                               height: _inputLineHeight,
@@ -1275,7 +1297,7 @@ class ChatInputBarState extends ConsumerState<ChatInputBar>
                                 const SpellCheckConfiguration.disabled(),
                             smartDashesType: SmartDashesType.disabled,
                             smartQuotesType: SmartQuotesType.disabled,
-                            onChanged: (_) => setState(() {}),
+                            onChanged: _onUserEdit,
                             style: TextStyle(
                               fontSize: 16,
                               height: _inputLineHeight,
