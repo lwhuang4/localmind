@@ -5,7 +5,10 @@ import 'package:localmind/core/utils/system_insets.dart';
 import 'package:localmind/l10n/app_localizations.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
+import '../../stt/talk_over/talk_over.dart';
 import '../data/models/app_settings.dart';
+import 'wake_word_settings.dart';
+import 'whisper_settings.dart';
 
 /// Recognizer locales the phone offers for dictation.
 final dictationLocalesProvider = FutureProvider<List<LocaleName>>((ref) async {
@@ -51,6 +54,7 @@ List<LocaleName> orderDictationLocales(List<LocaleName> locales) {
 }
 
 /// Dictation settings (and, later, talk-over and the wake word).
+/// Dictation and talk-over settings (and, later, the wake word).
 class VoiceInputPage extends ConsumerWidget {
   const VoiceInputPage({super.key});
 
@@ -60,6 +64,13 @@ class VoiceInputPage extends ConsumerWidget {
     l10n.dictation_continuous,
     l10n.dictation_voice_commands,
     l10n.dictation_auto_send,
+    l10n.dictation_engine,
+    l10n.whisper_model,
+    l10n.dictation_vocab,
+    l10n.talk_over,
+    l10n.talk_over_engine,
+    l10n.wake_word,
+    l10n.wake_phrase,
   ];
 
   @override
@@ -82,6 +93,7 @@ class VoiceInputPage extends ConsumerWidget {
             selected: settings.dictationLocale,
             onChanged: notifier.setDictationLocale,
           ),
+          const WhisperSettings(),
           SwitchListTile(
             key: const ValueKey('dictation_spoken_punctuation'),
             title: Text(l10n.dictation_spoken_punctuation),
@@ -130,6 +142,52 @@ class VoiceInputPage extends ConsumerWidget {
                 },
               ),
             ),
+          ListTile(
+            title: Text(l10n.talk_over),
+            subtitle: Text(l10n.talk_over_desc),
+            trailing: DropdownButton<String>(
+              key: const ValueKey('talk_over_mode'),
+              value: talkOverModes.contains(settings.talkOverMode)
+                  ? settings.talkOverMode
+                  : 'auto',
+              items: [
+                DropdownMenuItem(
+                  value: 'auto',
+                  child: Text(l10n.talk_over_auto),
+                ),
+                DropdownMenuItem(value: 'on', child: Text(l10n.talk_over_on)),
+                DropdownMenuItem(value: 'off', child: Text(l10n.talk_over_off)),
+              ],
+              onChanged: (value) {
+                if (value != null) notifier.setTalkOverMode(value);
+              },
+            ),
+          ),
+          if (settings.talkOverMode != 'off')
+            ListTile(
+              title: Text(l10n.talk_over_engine),
+              subtitle: Text(l10n.talk_over_engine_desc),
+              trailing: DropdownButton<String>(
+                key: const ValueKey('talk_over_engine'),
+                value: talkOverEngines.contains(settings.talkOverEngine)
+                    ? settings.talkOverEngine
+                    : 'built-in',
+                items: [
+                  DropdownMenuItem(
+                    value: 'built-in',
+                    child: Text(l10n.talk_over_engine_builtin),
+                  ),
+                  DropdownMenuItem(
+                    value: 'aec3',
+                    child: Text(l10n.talk_over_engine_aec3),
+                  ),
+                ],
+                onChanged: (value) {
+                  if (value != null) notifier.setTalkOverEngine(value);
+                },
+              ),
+            ),
+          const WakeWordSettings(),
         ],
       ),
     );

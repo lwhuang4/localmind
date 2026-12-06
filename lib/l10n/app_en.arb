@@ -4010,5 +4010,56 @@
   "tts_chinese_voice": "Chinese voice",
   "tts_chinese_voice_desc": "Voice used when a reply is in Chinese",
   "tts_voice_engine_default": "Engine default",
-  "stt_error_whisper_model": "Download the Whisper model in Settings > Dictation and hands-free, or choose the phone's recognizer"
+  "stt_error_whisper_model": "Download the Whisper model in Settings > Dictation and hands-free, or choose the phone's recognizer",
+  "talk_over": "Talk over a reading",
+  "talk_over_desc": "Speak while LocalMind reads aloud to stop it and dictate",
+  "talk_over_auto": "While dictating",
+  "talk_over_on": "Always",
+  "talk_over_off": "Off",
+  "talk_over_engine": "Echo canceller",
+  "talk_over_engine_desc": "WebRTC works with the phone voice only; other voices use the built-in one",
+  "talk_over_engine_builtin": "Built-in",
+  "talk_over_engine_aec3": "WebRTC (AEC3)",
+  "dictation_engine": "Dictation engine",
+  "dictation_engine_desc": "Whisper on phone works offline; it's used when its model is downloaded",
+  "dictation_engine_auto": "Automatic",
+  "dictation_engine_whisper": "Whisper on phone",
+  "dictation_engine_phone": "Phone recognizer",
+  "whisper_model": "Whisper model",
+  "whisper_model_desc": "{name} · {size} MB",
+  "@whisper_model_desc": {
+    "placeholders": {
+      "name": {"type": "String"},
+      "size": {"type": "int"}
+    }
+  },
+  "whisper_model_download": "Download",
+  "whisper_model_delete": "Delete",
+  "whisper_model_downloading": "Downloading… {percent} %",
+  "@whisper_model_downloading": {
+    "placeholders": {
+      "percent": {"type": "int"}
+    }
+  },
+  "whisper_model_ready": "On this phone",
+  "whisper_model_failed": "Download failed: {error}",
+  "@whisper_model_failed": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
+  "dictation_vocab": "Words to know",
+  "dictation_vocab_desc": "Names and terms Whisper should spell right, comma-separated",
+  "dictation_simplified": "Simplified Chinese",
+  "dictation_simplified_desc": "Write Mandarin in simplified characters",
+  "wake_word": "Wake word",
+  "wake_word_desc": "Say the phrase while LocalMind is open to start dictating. It only listens while LocalMind is on screen",
+  "wake_phrase": "Wake phrase",
+  "wake_phrase_hint": "hey mind",
+  "wake_sensitivity": "Sensitivity",
+  "wake_sensitivity_low": "Low",
+  "wake_sensitivity_normal": "Normal",
+  "wake_sensitivity_high": "High",
+  "wake_sensitivity_desc": "Higher wakes more easily, and by mistake more often. Your own phrase may need High",
+  "wake_chime": "Chime when heard"
 }

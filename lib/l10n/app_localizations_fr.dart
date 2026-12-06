@@ -4300,4 +4300,122 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get stt_error_whisper_model =>
       'Download the Whisper model in Settings > Dictation and hands-free, or choose the phone\'s recognizer';
+
+  @override
+  String get talk_over => 'Talk over a reading';
+
+  @override
+  String get talk_over_desc =>
+      'Speak while LocalMind reads aloud to stop it and dictate';
+
+  @override
+  String get talk_over_auto => 'While dictating';
+
+  @override
+  String get talk_over_on => 'Always';
+
+  @override
+  String get talk_over_off => 'Off';
+
+  @override
+  String get talk_over_engine => 'Echo canceller';
+
+  @override
+  String get talk_over_engine_desc =>
+      'WebRTC works with the phone voice only; other voices use the built-in one';
+
+  @override
+  String get talk_over_engine_builtin => 'Built-in';
+
+  @override
+  String get talk_over_engine_aec3 => 'WebRTC (AEC3)';
+
+  @override
+  String get dictation_engine => 'Dictation engine';
+
+  @override
+  String get dictation_engine_desc =>
+      'Whisper on phone works offline; it\'s used when its model is downloaded';
+
+  @override
+  String get dictation_engine_auto => 'Automatic';
+
+  @override
+  String get dictation_engine_whisper => 'Whisper on phone';
+
+  @override
+  String get dictation_engine_phone => 'Phone recognizer';
+
+  @override
+  String get whisper_model => 'Whisper model';
+
+  @override
+  String whisper_model_desc(String name, int size) {
+    return '$name · $size MB';
+  }
+
+  @override
+  String get whisper_model_download => 'Download';
+
+  @override
+  String get whisper_model_delete => 'Delete';
+
+  @override
+  String whisper_model_downloading(int percent) {
+    return 'Downloading… $percent %';
+  }
+
+  @override
+  String get whisper_model_ready => 'On this phone';
+
+  @override
+  String whisper_model_failed(String error) {
+    return 'Download failed: $error';
+  }
+
+  @override
+  String get dictation_vocab => 'Words to know';
+
+  @override
+  String get dictation_vocab_desc =>
+      'Names and terms Whisper should spell right, comma-separated';
+
+  @override
+  String get dictation_simplified => 'Simplified Chinese';
+
+  @override
+  String get dictation_simplified_desc =>
+      'Write Mandarin in simplified characters';
+
+  @override
+  String get wake_word => 'Wake word';
+
+  @override
+  String get wake_word_desc =>
+      'Say the phrase while LocalMind is open to start dictating. It only listens while LocalMind is on screen';
+
+  @override
+  String get wake_phrase => 'Wake phrase';
+
+  @override
+  String get wake_phrase_hint => 'hey mind';
+
+  @override
+  String get wake_sensitivity => 'Sensitivity';
+
+  @override
+  String get wake_sensitivity_low => 'Low';
+
+  @override
+  String get wake_sensitivity_normal => 'Normal';
+
+  @override
+  String get wake_sensitivity_high => 'High';
+
+  @override
+  String get wake_sensitivity_desc =>
+      'Higher wakes more easily, and by mistake more often. Your own phrase may need High';
+
+  @override
+  String get wake_chime => 'Chime when heard';
 }

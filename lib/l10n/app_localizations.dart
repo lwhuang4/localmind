@@ -7682,6 +7682,216 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Download the Whisper model in Settings > Dictation and hands-free, or choose the phone\'s recognizer'**
   String get stt_error_whisper_model;
+
+  /// No description provided for @talk_over.
+  ///
+  /// In en, this message translates to:
+  /// **'Talk over a reading'**
+  String get talk_over;
+
+  /// No description provided for @talk_over_desc.
+  ///
+  /// In en, this message translates to:
+  /// **'Speak while LocalMind reads aloud to stop it and dictate'**
+  String get talk_over_desc;
+
+  /// No description provided for @talk_over_auto.
+  ///
+  /// In en, this message translates to:
+  /// **'While dictating'**
+  String get talk_over_auto;
+
+  /// No description provided for @talk_over_on.
+  ///
+  /// In en, this message translates to:
+  /// **'Always'**
+  String get talk_over_on;
+
+  /// No description provided for @talk_over_off.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get talk_over_off;
+
+  /// No description provided for @talk_over_engine.
+  ///
+  /// In en, this message translates to:
+  /// **'Echo canceller'**
+  String get talk_over_engine;
+
+  /// No description provided for @talk_over_engine_desc.
+  ///
+  /// In en, this message translates to:
+  /// **'WebRTC works with the phone voice only; other voices use the built-in one'**
+  String get talk_over_engine_desc;
+
+  /// No description provided for @talk_over_engine_builtin.
+  ///
+  /// In en, this message translates to:
+  /// **'Built-in'**
+  String get talk_over_engine_builtin;
+
+  /// No description provided for @talk_over_engine_aec3.
+  ///
+  /// In en, this message translates to:
+  /// **'WebRTC (AEC3)'**
+  String get talk_over_engine_aec3;
+
+  /// No description provided for @dictation_engine.
+  ///
+  /// In en, this message translates to:
+  /// **'Dictation engine'**
+  String get dictation_engine;
+
+  /// No description provided for @dictation_engine_desc.
+  ///
+  /// In en, this message translates to:
+  /// **'Whisper on phone works offline; it\'s used when its model is downloaded'**
+  String get dictation_engine_desc;
+
+  /// No description provided for @dictation_engine_auto.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic'**
+  String get dictation_engine_auto;
+
+  /// No description provided for @dictation_engine_whisper.
+  ///
+  /// In en, this message translates to:
+  /// **'Whisper on phone'**
+  String get dictation_engine_whisper;
+
+  /// No description provided for @dictation_engine_phone.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone recognizer'**
+  String get dictation_engine_phone;
+
+  /// No description provided for @whisper_model.
+  ///
+  /// In en, this message translates to:
+  /// **'Whisper model'**
+  String get whisper_model;
+
+  /// No description provided for @whisper_model_desc.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} · {size} MB'**
+  String whisper_model_desc(String name, int size);
+
+  /// No description provided for @whisper_model_download.
+  ///
+  /// In en, this message translates to:
+  /// **'Download'**
+  String get whisper_model_download;
+
+  /// No description provided for @whisper_model_delete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get whisper_model_delete;
+
+  /// No description provided for @whisper_model_downloading.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading… {percent} %'**
+  String whisper_model_downloading(int percent);
+
+  /// No description provided for @whisper_model_ready.
+  ///
+  /// In en, this message translates to:
+  /// **'On this phone'**
+  String get whisper_model_ready;
+
+  /// No description provided for @whisper_model_failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Download failed: {error}'**
+  String whisper_model_failed(String error);
+
+  /// No description provided for @dictation_vocab.
+  ///
+  /// In en, this message translates to:
+  /// **'Words to know'**
+  String get dictation_vocab;
+
+  /// No description provided for @dictation_vocab_desc.
+  ///
+  /// In en, this message translates to:
+  /// **'Names and terms Whisper should spell right, comma-separated'**
+  String get dictation_vocab_desc;
+
+  /// No description provided for @dictation_simplified.
+  ///
+  /// In en, this message translates to:
+  /// **'Simplified Chinese'**
+  String get dictation_simplified;
+
+  /// No description provided for @dictation_simplified_desc.
+  ///
+  /// In en, this message translates to:
+  /// **'Write Mandarin in simplified characters'**
+  String get dictation_simplified_desc;
+
+  /// No description provided for @wake_word.
+  ///
+  /// In en, this message translates to:
+  /// **'Wake word'**
+  String get wake_word;
+
+  /// No description provided for @wake_word_desc.
+  ///
+  /// In en, this message translates to:
+  /// **'Say the phrase while LocalMind is open to start dictating. It only listens while LocalMind is on screen'**
+  String get wake_word_desc;
+
+  /// No description provided for @wake_phrase.
+  ///
+  /// In en, this message translates to:
+  /// **'Wake phrase'**
+  String get wake_phrase;
+
+  /// No description provided for @wake_phrase_hint.
+  ///
+  /// In en, this message translates to:
+  /// **'hey mind'**
+  String get wake_phrase_hint;
+
+  /// No description provided for @wake_sensitivity.
+  ///
+  /// In en, this message translates to:
+  /// **'Sensitivity'**
+  String get wake_sensitivity;
+
+  /// No description provided for @wake_sensitivity_low.
+  ///
+  /// In en, this message translates to:
+  /// **'Low'**
+  String get wake_sensitivity_low;
+
+  /// No description provided for @wake_sensitivity_normal.
+  ///
+  /// In en, this message translates to:
+  /// **'Normal'**
+  String get wake_sensitivity_normal;
+
+  /// No description provided for @wake_sensitivity_high.
+  ///
+  /// In en, this message translates to:
+  /// **'High'**
+  String get wake_sensitivity_high;
+
+  /// No description provided for @wake_sensitivity_desc.
+  ///
+  /// In en, this message translates to:
+  /// **'Higher wakes more easily, and by mistake more often. Your own phrase may need High'**
+  String get wake_sensitivity_desc;
+
+  /// No description provided for @wake_chime.
+  ///
+  /// In en, this message translates to:
+  /// **'Chime when heard'**
+  String get wake_chime;
 }
 
 class _AppLocalizationsDelegate
