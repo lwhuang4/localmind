@@ -75,6 +75,45 @@ class AppSettings {
   /// other tools still ask.
   final bool webToolsAutoApprove;
 
+  /// "comma", "new line" and the like become punctuation in dictation.
+  final bool dictationSpokenPunctuation;
+
+  /// Keep listening after a pause.
+  final bool dictationContinuous;
+
+  /// "send it", "stop listening", "clear everything".
+  final bool dictationVoiceCommands;
+
+  /// Send after a pause in dictation.
+  final bool dictationAutoSend;
+
+  /// Pause before auto-send: 1, 2, 3 or 5.
+  final int dictationAutoSendSeconds;
+
+  /// PerfTrack hub base URL for Piper voices, e.g. `https://host:port`.
+  final String hubTtsUrl;
+
+  /// Hub voice name for English (`''` = the PC's default).
+  final String hubTtsVoiceEn;
+
+  /// Hub voice name for Chinese (`''` = the PC's default).
+  final String hubTtsVoiceZh;
+
+  /// Stop reading aloud when you start speaking.
+  final bool talkOver;
+
+  /// Listen for the wake phrase while LocalMind is open.
+  final bool wakeWordEnabled;
+
+  /// The wake phrase.
+  final String wakeWordPhrase;
+
+  /// Play a chime when the wake phrase is heard.
+  final bool wakeWordChime;
+
+  /// `'low'`, `'normal'` or `'high'`.
+  final String wakeWordSensitivity;
+
   /// Tools (by exact name) the user chose to always allow: they run without
   /// the approval prompt.
   final List<String> alwaysAllowedTools;
@@ -166,6 +205,19 @@ class AppSettings {
     this.webSearchProvider = 'searxng',
     this.webSearchSearxngUrl = '',
     this.webToolsAutoApprove = false,
+    this.dictationSpokenPunctuation = true,
+    this.dictationContinuous = true,
+    this.dictationVoiceCommands = true,
+    this.dictationAutoSend = true,
+    this.dictationAutoSendSeconds = 2,
+    this.hubTtsUrl = '',
+    this.hubTtsVoiceEn = '',
+    this.hubTtsVoiceZh = '',
+    this.talkOver = false,
+    this.wakeWordEnabled = false,
+    this.wakeWordPhrase = 'hey local mind',
+    this.wakeWordChime = true,
+    this.wakeWordSensitivity = 'normal',
     this.alwaysAllowedTools = const [],
     this.imageCompressionLevel = ImageCompressionLevel.medium,
     this.smartRepliesUsePersona = false,
@@ -232,6 +284,19 @@ class AppSettings {
     String? webSearchProvider,
     String? webSearchSearxngUrl,
     bool? webToolsAutoApprove,
+    bool? dictationSpokenPunctuation,
+    bool? dictationContinuous,
+    bool? dictationVoiceCommands,
+    bool? dictationAutoSend,
+    int? dictationAutoSendSeconds,
+    String? hubTtsUrl,
+    String? hubTtsVoiceEn,
+    String? hubTtsVoiceZh,
+    bool? talkOver,
+    bool? wakeWordEnabled,
+    String? wakeWordPhrase,
+    bool? wakeWordChime,
+    String? wakeWordSensitivity,
     List<String>? alwaysAllowedTools,
     ImageCompressionLevel? imageCompressionLevel,
     bool? smartRepliesUsePersona,
@@ -317,6 +382,22 @@ class AppSettings {
       webSearchProvider: webSearchProvider ?? this.webSearchProvider,
       webSearchSearxngUrl: webSearchSearxngUrl ?? this.webSearchSearxngUrl,
       webToolsAutoApprove: webToolsAutoApprove ?? this.webToolsAutoApprove,
+      dictationSpokenPunctuation:
+          dictationSpokenPunctuation ?? this.dictationSpokenPunctuation,
+      dictationContinuous: dictationContinuous ?? this.dictationContinuous,
+      dictationVoiceCommands:
+          dictationVoiceCommands ?? this.dictationVoiceCommands,
+      dictationAutoSend: dictationAutoSend ?? this.dictationAutoSend,
+      dictationAutoSendSeconds:
+          dictationAutoSendSeconds ?? this.dictationAutoSendSeconds,
+      hubTtsUrl: hubTtsUrl ?? this.hubTtsUrl,
+      hubTtsVoiceEn: hubTtsVoiceEn ?? this.hubTtsVoiceEn,
+      hubTtsVoiceZh: hubTtsVoiceZh ?? this.hubTtsVoiceZh,
+      talkOver: talkOver ?? this.talkOver,
+      wakeWordEnabled: wakeWordEnabled ?? this.wakeWordEnabled,
+      wakeWordPhrase: wakeWordPhrase ?? this.wakeWordPhrase,
+      wakeWordChime: wakeWordChime ?? this.wakeWordChime,
+      wakeWordSensitivity: wakeWordSensitivity ?? this.wakeWordSensitivity,
       alwaysAllowedTools: alwaysAllowedTools ?? this.alwaysAllowedTools,
       imageCompressionLevel:
           imageCompressionLevel ?? this.imageCompressionLevel,
@@ -392,6 +473,19 @@ class AppSettings {
       'webSearchProvider': webSearchProvider,
       'webSearchSearxngUrl': webSearchSearxngUrl,
       'webToolsAutoApprove': webToolsAutoApprove,
+      'dictationSpokenPunctuation': dictationSpokenPunctuation,
+      'dictationContinuous': dictationContinuous,
+      'dictationVoiceCommands': dictationVoiceCommands,
+      'dictationAutoSend': dictationAutoSend,
+      'dictationAutoSendSeconds': dictationAutoSendSeconds,
+      'hubTtsUrl': hubTtsUrl,
+      'hubTtsVoiceEn': hubTtsVoiceEn,
+      'hubTtsVoiceZh': hubTtsVoiceZh,
+      'talkOver': talkOver,
+      'wakeWordEnabled': wakeWordEnabled,
+      'wakeWordPhrase': wakeWordPhrase,
+      'wakeWordChime': wakeWordChime,
+      'wakeWordSensitivity': wakeWordSensitivity,
       'alwaysAllowedTools': alwaysAllowedTools,
       'imageCompressionLevel': imageCompressionLevel.name,
       'smartRepliesUsePersona': smartRepliesUsePersona,
@@ -492,6 +586,22 @@ class AppSettings {
       webSearchProvider: map['webSearchProvider'] as String? ?? 'searxng',
       webSearchSearxngUrl: map['webSearchSearxngUrl'] as String? ?? '',
       webToolsAutoApprove: map['webToolsAutoApprove'] as bool? ?? false,
+      dictationSpokenPunctuation:
+          map['dictationSpokenPunctuation'] as bool? ?? true,
+      dictationContinuous: map['dictationContinuous'] as bool? ?? true,
+      dictationVoiceCommands: map['dictationVoiceCommands'] as bool? ?? true,
+      dictationAutoSend: map['dictationAutoSend'] as bool? ?? true,
+      dictationAutoSendSeconds: normalizeAutoSendSeconds(
+        (map['dictationAutoSendSeconds'] as num?)?.toInt(),
+      ),
+      hubTtsUrl: map['hubTtsUrl'] as String? ?? '',
+      hubTtsVoiceEn: map['hubTtsVoiceEn'] as String? ?? '',
+      hubTtsVoiceZh: map['hubTtsVoiceZh'] as String? ?? '',
+      talkOver: map['talkOver'] as bool? ?? false,
+      wakeWordEnabled: map['wakeWordEnabled'] as bool? ?? false,
+      wakeWordPhrase: map['wakeWordPhrase'] as String? ?? 'hey local mind',
+      wakeWordChime: map['wakeWordChime'] as bool? ?? true,
+      wakeWordSensitivity: map['wakeWordSensitivity'] as String? ?? 'normal',
       alwaysAllowedTools: [
         ...?(map['alwaysAllowedTools'] as List?)?.whereType<String>(),
       ],
@@ -612,4 +722,15 @@ enum ThinkingDisplay {
     (mode) => mode.name == name,
     orElse: () => ThinkingDisplay.twoLines,
   );
+}
+
+/// Auto-send pauses offered in settings, in seconds.
+const autoSendSecondsChoices = [1, 2, 3, 5];
+
+/// [value] if it's one of [autoSendSecondsChoices]; larger values become 5,
+/// anything else 2 (PerfTrack's rule).
+int normalizeAutoSendSeconds(int? value) {
+  if (value == null) return 2;
+  if (autoSendSecondsChoices.contains(value)) return value;
+  return value > 5 ? 5 : 2;
 }

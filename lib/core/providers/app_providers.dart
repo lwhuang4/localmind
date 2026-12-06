@@ -166,6 +166,32 @@ class SettingsNotifier extends Notifier<AppSettings> {
       _update(state.copyWith(webSearchSearxngUrl: value.trim()));
   void setWebToolsAutoApprove(bool value) =>
       _update(state.copyWith(webToolsAutoApprove: value));
+  void setDictationSpokenPunctuation(bool value) =>
+      _update(state.copyWith(dictationSpokenPunctuation: value));
+  void setDictationContinuous(bool value) =>
+      _update(state.copyWith(dictationContinuous: value));
+  void setDictationVoiceCommands(bool value) =>
+      _update(state.copyWith(dictationVoiceCommands: value));
+  void setDictationAutoSend(bool value) =>
+      _update(state.copyWith(dictationAutoSend: value));
+  void setDictationAutoSendSeconds(int value) => _update(
+    state.copyWith(dictationAutoSendSeconds: normalizeAutoSendSeconds(value)),
+  );
+  void setHubTtsUrl(String value) =>
+      _update(state.copyWith(hubTtsUrl: value.trim()));
+  void setHubTtsVoiceEn(String value) =>
+      _update(state.copyWith(hubTtsVoiceEn: value));
+  void setHubTtsVoiceZh(String value) =>
+      _update(state.copyWith(hubTtsVoiceZh: value));
+  void setTalkOver(bool value) => _update(state.copyWith(talkOver: value));
+  void setWakeWordEnabled(bool value) =>
+      _update(state.copyWith(wakeWordEnabled: value));
+  void setWakeWordPhrase(String value) =>
+      _update(state.copyWith(wakeWordPhrase: value.trim().toLowerCase()));
+  void setWakeWordChime(bool value) =>
+      _update(state.copyWith(wakeWordChime: value));
+  void setWakeWordSensitivity(String value) =>
+      _update(state.copyWith(wakeWordSensitivity: value));
 
   /// Runs [toolName] without asking from now on.
   void allowToolAlways(String toolName) {
