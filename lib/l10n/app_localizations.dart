@@ -7892,6 +7892,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Chime when heard'**
   String get wake_chime;
+
+  /// No description provided for @wake_chip_listening.
+  ///
+  /// In en, this message translates to:
+  /// **'Listening for \"{phrase}\" (tap to pause)'**
+  String wake_chip_listening(String phrase);
+
+  /// No description provided for @wake_chip_on.
+  ///
+  /// In en, this message translates to:
+  /// **'Wake word on; not listening right now ({reason})'**
+  String wake_chip_on(String reason);
+
+  /// No description provided for @wake_chip_paused.
+  ///
+  /// In en, this message translates to:
+  /// **'Wake word paused (tap to listen for \"{phrase}\")'**
+  String wake_chip_paused(String phrase);
+
+  /// No description provided for @wake_reason_starting.
+  ///
+  /// In en, this message translates to:
+  /// **'starting'**
+  String get wake_reason_starting;
+
+  /// No description provided for @wake_reason_dictating.
+  ///
+  /// In en, this message translates to:
+  /// **'dictating'**
+  String get wake_reason_dictating;
+
+  /// No description provided for @wake_reason_reading.
+  ///
+  /// In en, this message translates to:
+  /// **'reading aloud'**
+  String get wake_reason_reading;
+
+  /// No description provided for @wake_reason_background.
+  ///
+  /// In en, this message translates to:
+  /// **'the app is in the background'**
+  String get wake_reason_background;
+
+  /// No description provided for @wake_reason_voice_mode.
+  ///
+  /// In en, this message translates to:
+  /// **'voice mode is on'**
+  String get wake_reason_voice_mode;
+
+  /// No description provided for @wake_reason_no_mic.
+  ///
+  /// In en, this message translates to:
+  /// **'no microphone permission'**
+  String get wake_reason_no_mic;
+
+  /// No description provided for @wake_reason_no_model.
+  ///
+  /// In en, this message translates to:
+  /// **'no wake word model'**
+  String get wake_reason_no_model;
+
+  /// No description provided for @wake_reason_bad_phrase.
+  ///
+  /// In en, this message translates to:
+  /// **'the wake phrase is not usable'**
+  String get wake_reason_bad_phrase;
+
+  /// No description provided for @wake_reason_wait.
+  ///
+  /// In en, this message translates to:
+  /// **'waiting a moment before listening again'**
+  String get wake_reason_wait;
+
+  /// No description provided for @wake_reason_failed.
+  ///
+  /// In en, this message translates to:
+  /// **'it failed: {error}'**
+  String wake_reason_failed(String error);
 }
 
 class _AppLocalizationsDelegate

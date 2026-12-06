@@ -39,6 +39,7 @@ import '../../../os_widget/providers/os_widget_providers.dart';
 import 'attach_sheet.dart';
 import 'turn_instruction_chip.dart';
 import 'web_search_next_chip.dart';
+import 'wake_word_chip.dart';
 import 'image_preview_dialog.dart';
 import '../../../voice_mode/views/voice_mode_overlay.dart';
 
@@ -1533,7 +1534,10 @@ class ChatInputBarState extends ConsumerState<ChatInputBar>
                     ],
                   ),
                 ),
-                if (!isImageGeneration) _buildMicButton(isListening, theme),
+                if (!isImageGeneration) ...[
+                  const WakeWordChip(),
+                  _buildMicButton(isListening, theme),
+                ],
                 const SizedBox(width: 6),
                 // An empty composer offers voice mode where send would be,
                 // unless holding send is set to draft the user's reply with

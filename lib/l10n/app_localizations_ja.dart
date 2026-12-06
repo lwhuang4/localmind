@@ -4335,4 +4335,51 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get wake_chime => 'Chime when heard';
+
+  @override
+  String wake_chip_listening(String phrase) {
+    return 'Listening for \"$phrase\" (tap to pause)';
+  }
+
+  @override
+  String wake_chip_on(String reason) {
+    return 'Wake word on; not listening right now ($reason)';
+  }
+
+  @override
+  String wake_chip_paused(String phrase) {
+    return 'Wake word paused (tap to listen for \"$phrase\")';
+  }
+
+  @override
+  String get wake_reason_starting => 'starting';
+
+  @override
+  String get wake_reason_dictating => 'dictating';
+
+  @override
+  String get wake_reason_reading => 'reading aloud';
+
+  @override
+  String get wake_reason_background => 'the app is in the background';
+
+  @override
+  String get wake_reason_voice_mode => 'voice mode is on';
+
+  @override
+  String get wake_reason_no_mic => 'no microphone permission';
+
+  @override
+  String get wake_reason_no_model => 'no wake word model';
+
+  @override
+  String get wake_reason_bad_phrase => 'the wake phrase is not usable';
+
+  @override
+  String get wake_reason_wait => 'waiting a moment before listening again';
+
+  @override
+  String wake_reason_failed(String error) {
+    return 'it failed: $error';
+  }
 }

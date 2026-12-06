@@ -47,12 +47,66 @@ Future<KeywordEngine> _sherpaEngine(String line, double threshold) async =>
       threshold: threshold,
     );
 
+/// What the ear chip shows (PerfTrack wake.show()/tip()/why(),
+/// dictation.js 1327-1352).
+enum WakeWordStatus {
+  /// The wake word is off in Settings: the chip hides.
+  off,
+
+  /// It is watching for the phrase.
+  listening,
+
+  /// On, but not listening right now: [WakeWordState.reason] says why.
+  idle,
+
+  /// The user paused it by tapping the chip (this app session only).
+  paused,
+}
+
+/// Why the wake word is on but not listening ([WakeWordStatus.idle]). The
+/// chip turns it into tooltip text.
+enum WakeWordReason {
+  starting,
+  dictating,
+  readingAloud,
+  inBackground,
+  voiceMode,
+  noMicPermission,
+  noModel,
+  badPhrase,
+  waitingAfterDictation,
+  failed,
+}
+
+/// The [WakeWordController] state, watched by the ear chip.
+class WakeWordState {
+  const WakeWordState(this.status, {this.reason, this.failure = ''});
+
+  final WakeWordStatus status;
+
+  /// Why it is [WakeWordStatus.idle]; null for the other states.
+  final WakeWordReason? reason;
+
+  /// The error behind [WakeWordReason.failed].
+  final String failure;
+
+  @override
+  bool operator ==(Object other) =>
+      other is WakeWordState &&
+      other.status == status &&
+      other.reason == reason &&
+      other.failure == failure;
+
+  @override
+  int get hashCode => Object.hash(status, reason, failure);
+}
+
 /// The wake word (PerfTrack WakeRec, dictation.js 1306-1435): while
 /// LocalMind is on screen, not dictating, not reading aloud and not in voice
 /// mode, it listens for the phrase; when heard it releases the microphone,
 /// chimes and asks for dictation. It listens again [relistenDelay] after
-/// dictation ends. State: true while listening.
-class WakeWordController extends Notifier<bool> {
+/// dictation ends. State: [WakeWordState] for the ear chip.
+class WakeWordController extends Notifier<WakeWordState> {
   WakeWordController({
     KeywordEngineFactory? engine,
     Stream<Int16List> Function()? frames,
@@ -80,9 +134,13 @@ class WakeWordController extends Notifier<bool> {
   Timer? _holdTimer;
   int _gen = 0;
   bool _starting = false;
+  bool _paused = false;
+  bool _permissionDenied = false;
+  String? _failed;
+  bool? _wasEnabled;
 
   @override
-  bool build() {
+  WakeWordState build() {
     final lifecycle = AppLifecycleListener(
       onStateChange: (s) {
         _visible = s == AppLifecycleState.resumed;
@@ -112,7 +170,12 @@ class WakeWordController extends Notifier<bool> {
       _keywords?.dispose();
     });
     Future.microtask(_update);
-    return false;
+    return ref.read(settingsProvider).wakeWordEnabled
+        ? const WakeWordState(
+            WakeWordStatus.idle,
+            reason: WakeWordReason.starting,
+          )
+        : const WakeWordState(WakeWordStatus.off);
   }
 
   /// The keyword line for the saved phrase, or null when it can't be used.
@@ -124,6 +187,7 @@ class WakeWordController extends Notifier<bool> {
   }
 
   bool _allowed() {
+    if (_paused || _permissionDenied || _failed != null) return false;
     final s = ref.read(settingsProvider);
     if (!s.wakeWordEnabled || !_visible || _holdOff) return false;
     if (ref.read(sttProvider).isListening) return false;
@@ -132,14 +196,77 @@ class WakeWordController extends Notifier<bool> {
     return !voice.isActive && voice.phase == VoiceModePhase.idle;
   }
 
+  /// Why it's on but not listening right now, as the chip tooltip wants it
+  /// (PerfTrack wake.why(), dictation.js 1313-1318).
+  WakeWordReason _why() {
+    if (_failed != null) return WakeWordReason.failed;
+    if (_permissionDenied) return WakeWordReason.noMicPermission;
+    if (!_visible) return WakeWordReason.inBackground;
+    if (ref.read(sttProvider).isListening) return WakeWordReason.dictating;
+    if (ref.read(ttsProvider).isSpeaking) return WakeWordReason.readingAloud;
+    final voice = ref.read(voiceModeProvider);
+    if (voice.isActive || voice.phase != VoiceModePhase.idle) {
+      return WakeWordReason.voiceMode;
+    }
+    if (_holdOff) return WakeWordReason.waitingAfterDictation;
+    if (ref.read(wakeVocabProvider).value == null) {
+      return WakeWordReason.noModel;
+    }
+    return WakeWordReason.badPhrase;
+  }
+
+  void _set(WakeWordState next) {
+    if (!ref.mounted) return;
+    if (state != next) state = next;
+  }
+
+  /// The chip tap: pause the wake word for this chat session (it releases
+  /// the microphone), or listen again when it's paused.
+  void togglePaused() {
+    _paused = !_paused;
+    _update();
+  }
+
   void _update() {
     if (!ref.mounted) return;
+    final enabled = ref.read(settingsProvider).wakeWordEnabled;
+    if (enabled && _wasEnabled == false) {
+      // Turned back on in Settings: forget the chip pause and old failures.
+      _paused = false;
+      _permissionDenied = false;
+      _failed = null;
+    }
+    _wasEnabled = enabled;
+    if (!enabled) {
+      _stopListening();
+      _set(const WakeWordState(WakeWordStatus.off));
+      return;
+    }
+    if (_paused) {
+      _stopListening();
+      _set(const WakeWordState(WakeWordStatus.paused));
+      return;
+    }
     final line = _allowed() ? _keywordLine() : null;
     if (line == null) {
       _stopListening();
+      if (_starting) return; // the chip keeps showing 'starting' meanwhile
+      _set(WakeWordState(WakeWordStatus.idle, reason: _why()));
       return;
     }
-    if (_sub == null && !_starting) unawaited(_startListening(line));
+    if (_sub != null) {
+      _set(const WakeWordState(WakeWordStatus.listening));
+      return;
+    }
+    if (!_starting) {
+      _set(
+        const WakeWordState(
+          WakeWordStatus.idle,
+          reason: WakeWordReason.starting,
+        ),
+      );
+      unawaited(_startListening(line));
+    }
   }
 
   Future<void> _startListening(String line) async {
@@ -160,10 +287,9 @@ class WakeWordController extends Notifier<bool> {
   Future<void> _start(String line) async {
     final gen = ++_gen;
     if (!await _micPermission()) {
-      Log.warning('Wake word: no microphone permission; turned off');
-      if (ref.mounted) {
-        ref.read(settingsProvider.notifier).setWakeWordEnabled(false);
-      }
+      Log.warning('Wake word: no microphone permission');
+      _permissionDenied = true;
+      _update();
       return;
     }
     final threshold = wakeThreshold(
@@ -179,6 +305,8 @@ class WakeWordController extends Notifier<bool> {
       }
     } catch (e) {
       Log.warning('Wake word: the spotter failed to start: $e');
+      _failed = '$e';
+      _update();
       return;
     }
     if (!ref.mounted || gen != _gen || !_allowed()) return;
@@ -194,13 +322,21 @@ class WakeWordController extends Notifier<bool> {
       onError: (Object e) {
         Log.warning('Wake word microphone: $e');
         _stopListening();
+        _update();
       },
     );
-    state = true;
+    _set(const WakeWordState(WakeWordStatus.listening));
   }
 
   Future<void> _heard() async {
     _stopListening();
+    // Dictation is about to start; keep the chip muted meanwhile.
+    _set(
+      const WakeWordState(
+        WakeWordStatus.idle,
+        reason: WakeWordReason.dictating,
+      ),
+    );
     if (ref.read(settingsProvider).wakeWordChime) {
       try {
         await _chime();
@@ -217,10 +353,17 @@ class WakeWordController extends Notifier<bool> {
     final sub = _sub;
     _sub = null;
     if (sub != null) unawaited(sub.cancel());
-    if (ref.mounted && state) state = false;
+    if (ref.mounted && state.status == WakeWordStatus.listening) {
+      _set(
+        const WakeWordState(
+          WakeWordStatus.idle,
+          reason: WakeWordReason.starting,
+        ),
+      );
+    }
   }
 }
 
-final wakeWordProvider = NotifierProvider<WakeWordController, bool>(
+final wakeWordProvider = NotifierProvider<WakeWordController, WakeWordState>(
   WakeWordController.new,
 );

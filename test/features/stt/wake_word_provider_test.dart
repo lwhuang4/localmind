@@ -50,7 +50,11 @@ void main() {
 
   Future<bool> Function() permission = () async => true;
 
-  ProviderContainer make({bool enabled = true, String phrase = 'hey mind'}) {
+  ProviderContainer make({
+    bool enabled = true,
+    String phrase = 'hey mind',
+    bool micGranted = true,
+  }) {
     mic = StreamController<Int16List>.broadcast();
     engines = [];
     chimes = 0;
@@ -71,7 +75,8 @@ void main() {
             },
             frames: () => mic.stream,
             chime: () async => chimes++,
-            micPermission: () => permission(),
+            micPermission: () =>
+                micGranted ? permission() : Future.value(false),
             relistenDelay: const Duration(milliseconds: 50),
           ),
         ),
@@ -94,7 +99,7 @@ void main() {
     await c.read(wakeVocabProvider.future);
     await settle();
     expect(engines, ['▁HE Y ▁MIN D @hey_mind 0.25']);
-    expect(c.read(wakeWordProvider), isTrue);
+    expect(c.read(wakeWordProvider).status, WakeWordStatus.listening);
     expect(mic.hasListener, isTrue);
     mic.add(frame());
     mic.add(frame(1000));
@@ -128,12 +133,65 @@ void main() {
     await c.read(wakeVocabProvider.future);
     await settle();
     expect(mic.hasListener, isFalse);
+    expect(c.read(wakeWordProvider).status, WakeWordStatus.off);
     c = make(phrase: 'ok google');
     await c.read(wakeVocabProvider.future);
     await settle();
     expect(mic.hasListener, isFalse);
     expect(engines, isEmpty);
+    final s = c.read(wakeWordProvider);
+    expect(s.status, WakeWordStatus.idle);
+    expect(s.reason, WakeWordReason.badPhrase);
   });
+
+  test('the chip state says why it is not listening', () async {
+    c = make();
+    await c.read(wakeVocabProvider.future);
+    await settle();
+    expect(c.read(wakeWordProvider).status, WakeWordStatus.listening);
+    (c.read(sttProvider.notifier) as _Stt).listening(true);
+    await settle();
+    var s = c.read(wakeWordProvider);
+    expect(s.status, WakeWordStatus.idle);
+    expect(s.reason, WakeWordReason.dictating);
+    (c.read(sttProvider.notifier) as _Stt).listening(false);
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+    await settle();
+    (c.read(ttsProvider.notifier) as _Tts).reading(true);
+    await settle();
+    s = c.read(wakeWordProvider);
+    expect(s.status, WakeWordStatus.idle);
+    expect(s.reason, WakeWordReason.readingAloud);
+  });
+
+  test('the chip tap pauses; tapping again listens again', () async {
+    c = make();
+    await c.read(wakeVocabProvider.future);
+    await settle();
+    expect(c.read(wakeWordProvider).status, WakeWordStatus.listening);
+    c.read(wakeWordProvider.notifier).togglePaused();
+    await settle();
+    expect(c.read(wakeWordProvider).status, WakeWordStatus.paused);
+    expect(mic.hasListener, isFalse);
+    c.read(wakeWordProvider.notifier).togglePaused();
+    await settle();
+    expect(c.read(wakeWordProvider).status, WakeWordStatus.listening);
+    expect(mic.hasListener, isTrue);
+  });
+
+  test(
+    'no microphone permission mutes the chip; the setting stays on',
+    () async {
+      c = make(micGranted: false);
+      await c.read(wakeVocabProvider.future);
+      await settle();
+      expect(mic.hasListener, isFalse);
+      final s = c.read(wakeWordProvider);
+      expect(s.status, WakeWordStatus.idle);
+      expect(s.reason, WakeWordReason.noMicPermission);
+      expect(c.read(settingsProvider).wakeWordEnabled, isTrue);
+    },
+  );
 
   test('turning it off releases the microphone', () async {
     c = make();

@@ -236,7 +236,20 @@
     "wake_sensitivity_normal",
     "wake_sensitivity_high",
     "wake_sensitivity_desc",
-    "wake_chime"
+    "wake_chime",
+    "wake_chip_listening",
+    "wake_chip_on",
+    "wake_chip_paused",
+    "wake_reason_starting",
+    "wake_reason_dictating",
+    "wake_reason_reading",
+    "wake_reason_background",
+    "wake_reason_voice_mode",
+    "wake_reason_no_mic",
+    "wake_reason_no_model",
+    "wake_reason_bad_phrase",
+    "wake_reason_wait",
+    "wake_reason_failed"
   ],
 
   "bn": [
@@ -480,7 +493,20 @@
     "wake_sensitivity_normal",
     "wake_sensitivity_high",
     "wake_sensitivity_desc",
-    "wake_chime"
+    "wake_chime",
+    "wake_chip_listening",
+    "wake_chip_on",
+    "wake_chip_paused",
+    "wake_reason_starting",
+    "wake_reason_dictating",
+    "wake_reason_reading",
+    "wake_reason_background",
+    "wake_reason_voice_mode",
+    "wake_reason_no_mic",
+    "wake_reason_no_model",
+    "wake_reason_bad_phrase",
+    "wake_reason_wait",
+    "wake_reason_failed"
   ],
 
   "de": [
@@ -724,7 +750,20 @@
     "wake_sensitivity_normal",
     "wake_sensitivity_high",
     "wake_sensitivity_desc",
-    "wake_chime"
+    "wake_chime",
+    "wake_chip_listening",
+    "wake_chip_on",
+    "wake_chip_paused",
+    "wake_reason_starting",
+    "wake_reason_dictating",
+    "wake_reason_reading",
+    "wake_reason_background",
+    "wake_reason_voice_mode",
+    "wake_reason_no_mic",
+    "wake_reason_no_model",
+    "wake_reason_bad_phrase",
+    "wake_reason_wait",
+    "wake_reason_failed"
   ],
 
   "es": [
@@ -968,7 +1007,20 @@
     "wake_sensitivity_normal",
     "wake_sensitivity_high",
     "wake_sensitivity_desc",
-    "wake_chime"
+    "wake_chime",
+    "wake_chip_listening",
+    "wake_chip_on",
+    "wake_chip_paused",
+    "wake_reason_starting",
+    "wake_reason_dictating",
+    "wake_reason_reading",
+    "wake_reason_background",
+    "wake_reason_voice_mode",
+    "wake_reason_no_mic",
+    "wake_reason_no_model",
+    "wake_reason_bad_phrase",
+    "wake_reason_wait",
+    "wake_reason_failed"
   ],
 
   "fr": [
@@ -1212,7 +1264,20 @@
     "wake_sensitivity_normal",
     "wake_sensitivity_high",
     "wake_sensitivity_desc",
-    "wake_chime"
+    "wake_chime",
+    "wake_chip_listening",
+    "wake_chip_on",
+    "wake_chip_paused",
+    "wake_reason_starting",
+    "wake_reason_dictating",
+    "wake_reason_reading",
+    "wake_reason_background",
+    "wake_reason_voice_mode",
+    "wake_reason_no_mic",
+    "wake_reason_no_model",
+    "wake_reason_bad_phrase",
+    "wake_reason_wait",
+    "wake_reason_failed"
   ],
 
   "hi": [
@@ -1456,7 +1521,20 @@
     "wake_sensitivity_normal",
     "wake_sensitivity_high",
     "wake_sensitivity_desc",
-    "wake_chime"
+    "wake_chime",
+    "wake_chip_listening",
+    "wake_chip_on",
+    "wake_chip_paused",
+    "wake_reason_starting",
+    "wake_reason_dictating",
+    "wake_reason_reading",
+    "wake_reason_background",
+    "wake_reason_voice_mode",
+    "wake_reason_no_mic",
+    "wake_reason_no_model",
+    "wake_reason_bad_phrase",
+    "wake_reason_wait",
+    "wake_reason_failed"
   ],
 
   "it": [
@@ -1700,7 +1778,20 @@
     "wake_sensitivity_normal",
     "wake_sensitivity_high",
     "wake_sensitivity_desc",
-    "wake_chime"
+    "wake_chime",
+    "wake_chip_listening",
+    "wake_chip_on",
+    "wake_chip_paused",
+    "wake_reason_starting",
+    "wake_reason_dictating",
+    "wake_reason_reading",
+    "wake_reason_background",
+    "wake_reason_voice_mode",
+    "wake_reason_no_mic",
+    "wake_reason_no_model",
+    "wake_reason_bad_phrase",
+    "wake_reason_wait",
+    "wake_reason_failed"
   ],
 
   "ja": [
@@ -1944,7 +2035,20 @@
     "wake_sensitivity_normal",
     "wake_sensitivity_high",
     "wake_sensitivity_desc",
-    "wake_chime"
+    "wake_chime",
+    "wake_chip_listening",
+    "wake_chip_on",
+    "wake_chip_paused",
+    "wake_reason_starting",
+    "wake_reason_dictating",
+    "wake_reason_reading",
+    "wake_reason_background",
+    "wake_reason_voice_mode",
+    "wake_reason_no_mic",
+    "wake_reason_no_model",
+    "wake_reason_bad_phrase",
+    "wake_reason_wait",
+    "wake_reason_failed"
   ],
 
   "ko": [
@@ -2174,7 +2278,20 @@
     "wake_sensitivity_normal",
     "wake_sensitivity_high",
     "wake_sensitivity_desc",
-    "wake_chime"
+    "wake_chime",
+    "wake_chip_listening",
+    "wake_chip_on",
+    "wake_chip_paused",
+    "wake_reason_starting",
+    "wake_reason_dictating",
+    "wake_reason_reading",
+    "wake_reason_background",
+    "wake_reason_voice_mode",
+    "wake_reason_no_mic",
+    "wake_reason_no_model",
+    "wake_reason_bad_phrase",
+    "wake_reason_wait",
+    "wake_reason_failed"
   ],
 
   "pl": [
@@ -2274,7 +2391,20 @@
     "wake_sensitivity_normal",
     "wake_sensitivity_high",
     "wake_sensitivity_desc",
-    "wake_chime"
+    "wake_chime",
+    "wake_chip_listening",
+    "wake_chip_on",
+    "wake_chip_paused",
+    "wake_reason_starting",
+    "wake_reason_dictating",
+    "wake_reason_reading",
+    "wake_reason_background",
+    "wake_reason_voice_mode",
+    "wake_reason_no_mic",
+    "wake_reason_no_model",
+    "wake_reason_bad_phrase",
+    "wake_reason_wait",
+    "wake_reason_failed"
   ],
 
   "pt": [
@@ -2504,7 +2634,20 @@
     "wake_sensitivity_normal",
     "wake_sensitivity_high",
     "wake_sensitivity_desc",
-    "wake_chime"
+    "wake_chime",
+    "wake_chip_listening",
+    "wake_chip_on",
+    "wake_chip_paused",
+    "wake_reason_starting",
+    "wake_reason_dictating",
+    "wake_reason_reading",
+    "wake_reason_background",
+    "wake_reason_voice_mode",
+    "wake_reason_no_mic",
+    "wake_reason_no_model",
+    "wake_reason_bad_phrase",
+    "wake_reason_wait",
+    "wake_reason_failed"
   ],
 
   "ro": [
@@ -2604,7 +2747,20 @@
     "wake_sensitivity_normal",
     "wake_sensitivity_high",
     "wake_sensitivity_desc",
-    "wake_chime"
+    "wake_chime",
+    "wake_chip_listening",
+    "wake_chip_on",
+    "wake_chip_paused",
+    "wake_reason_starting",
+    "wake_reason_dictating",
+    "wake_reason_reading",
+    "wake_reason_background",
+    "wake_reason_voice_mode",
+    "wake_reason_no_mic",
+    "wake_reason_no_model",
+    "wake_reason_bad_phrase",
+    "wake_reason_wait",
+    "wake_reason_failed"
   ],
 
   "ru": [
@@ -2848,7 +3004,20 @@
     "wake_sensitivity_normal",
     "wake_sensitivity_high",
     "wake_sensitivity_desc",
-    "wake_chime"
+    "wake_chime",
+    "wake_chip_listening",
+    "wake_chip_on",
+    "wake_chip_paused",
+    "wake_reason_starting",
+    "wake_reason_dictating",
+    "wake_reason_reading",
+    "wake_reason_background",
+    "wake_reason_voice_mode",
+    "wake_reason_no_mic",
+    "wake_reason_no_model",
+    "wake_reason_bad_phrase",
+    "wake_reason_wait",
+    "wake_reason_failed"
   ],
 
   "tr": [
@@ -3092,7 +3261,20 @@
     "wake_sensitivity_normal",
     "wake_sensitivity_high",
     "wake_sensitivity_desc",
-    "wake_chime"
+    "wake_chime",
+    "wake_chip_listening",
+    "wake_chip_on",
+    "wake_chip_paused",
+    "wake_reason_starting",
+    "wake_reason_dictating",
+    "wake_reason_reading",
+    "wake_reason_background",
+    "wake_reason_voice_mode",
+    "wake_reason_no_mic",
+    "wake_reason_no_model",
+    "wake_reason_bad_phrase",
+    "wake_reason_wait",
+    "wake_reason_failed"
   ],
 
   "vi": [
@@ -3192,7 +3374,20 @@
     "wake_sensitivity_normal",
     "wake_sensitivity_high",
     "wake_sensitivity_desc",
-    "wake_chime"
+    "wake_chime",
+    "wake_chip_listening",
+    "wake_chip_on",
+    "wake_chip_paused",
+    "wake_reason_starting",
+    "wake_reason_dictating",
+    "wake_reason_reading",
+    "wake_reason_background",
+    "wake_reason_voice_mode",
+    "wake_reason_no_mic",
+    "wake_reason_no_model",
+    "wake_reason_bad_phrase",
+    "wake_reason_wait",
+    "wake_reason_failed"
   ],
 
   "zh": [
@@ -3436,7 +3631,20 @@
     "wake_sensitivity_normal",
     "wake_sensitivity_high",
     "wake_sensitivity_desc",
-    "wake_chime"
+    "wake_chime",
+    "wake_chip_listening",
+    "wake_chip_on",
+    "wake_chip_paused",
+    "wake_reason_starting",
+    "wake_reason_dictating",
+    "wake_reason_reading",
+    "wake_reason_background",
+    "wake_reason_voice_mode",
+    "wake_reason_no_mic",
+    "wake_reason_no_model",
+    "wake_reason_bad_phrase",
+    "wake_reason_wait",
+    "wake_reason_failed"
   ],
 
   "zh_TW": [
@@ -3680,6 +3888,19 @@
     "wake_sensitivity_normal",
     "wake_sensitivity_high",
     "wake_sensitivity_desc",
-    "wake_chime"
+    "wake_chime",
+    "wake_chip_listening",
+    "wake_chip_on",
+    "wake_chip_paused",
+    "wake_reason_starting",
+    "wake_reason_dictating",
+    "wake_reason_reading",
+    "wake_reason_background",
+    "wake_reason_voice_mode",
+    "wake_reason_no_mic",
+    "wake_reason_no_model",
+    "wake_reason_bad_phrase",
+    "wake_reason_wait",
+    "wake_reason_failed"
   ]
 }
