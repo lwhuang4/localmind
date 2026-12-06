@@ -90,6 +90,20 @@ class AppSettings {
   /// Pause before auto-send: 1, 2, 3 or 5.
   final int dictationAutoSendSeconds;
 
+  /// Dictation engine: `'auto'` (Whisper on phone when its model is here,
+  /// else the phone's recognizer), `'whisper'` or `'phone'`.
+  final String dictationEngine;
+
+  /// The Whisper model: `'small'` (multilingual: English + Mandarin; the
+  /// user's choice), `'small.en'` or `'base.en'`.
+  final String whisperModel;
+
+  /// Words Whisper should know (its initial prompt), comma-separated.
+  final String dictationVocab;
+
+  /// Chinese dictation in simplified script.
+  final bool dictationSimplifiedChinese;
+
   /// PerfTrack hub base URL for Piper voices, e.g. `https://host:port`.
   final String hubTtsUrl;
 
@@ -99,14 +113,19 @@ class AppSettings {
   /// Hub voice name for Chinese (`''` = the PC's default).
   final String hubTtsVoiceZh;
 
-  /// Stop reading aloud when you start speaking.
-  final bool talkOver;
+  /// Talk over a reading to stop it: `'auto'` (while dictating), `'on'`
+  /// (whenever the app reads aloud) or `'off'`.
+  final String talkOverMode;
+
+  /// The echo canceller for talk-over: `'built-in'` or `'aec3'`.
+  final String talkOverEngine;
 
   /// Listen for the wake phrase while LocalMind is open.
   final bool wakeWordEnabled;
 
-  /// The wake phrase.
-  final String wakeWordPhrase;
+  /// The wake phrase the user typed (checked by checkWakePhrase). The old
+  /// key `wakeWordPhrase` held a default nobody chose and isn't read.
+  final String wakePhrase;
 
   /// Play a chime when the wake phrase is heard.
   final bool wakeWordChime;
@@ -218,12 +237,17 @@ class AppSettings {
     this.dictationVoiceCommands = true,
     this.dictationAutoSend = true,
     this.dictationAutoSendSeconds = 2,
+    this.dictationEngine = 'auto',
+    this.whisperModel = 'small',
+    this.dictationVocab = defaultDictationVocab,
+    this.dictationSimplifiedChinese = true,
     this.hubTtsUrl = '',
     this.hubTtsVoiceEn = '',
     this.hubTtsVoiceZh = '',
-    this.talkOver = false,
+    this.talkOverMode = 'auto',
+    this.talkOverEngine = 'built-in',
     this.wakeWordEnabled = false,
-    this.wakeWordPhrase = 'hey local mind',
+    this.wakePhrase = defaultWakePhrase,
     this.wakeWordChime = true,
     this.wakeWordSensitivity = 'normal',
     this.dictationLocale = '',
@@ -299,12 +323,17 @@ class AppSettings {
     bool? dictationVoiceCommands,
     bool? dictationAutoSend,
     int? dictationAutoSendSeconds,
+    String? dictationEngine,
+    String? whisperModel,
+    String? dictationVocab,
+    bool? dictationSimplifiedChinese,
     String? hubTtsUrl,
     String? hubTtsVoiceEn,
     String? hubTtsVoiceZh,
-    bool? talkOver,
+    String? talkOverMode,
+    String? talkOverEngine,
     bool? wakeWordEnabled,
-    String? wakeWordPhrase,
+    String? wakePhrase,
     bool? wakeWordChime,
     String? wakeWordSensitivity,
     String? dictationLocale,
@@ -402,12 +431,18 @@ class AppSettings {
       dictationAutoSend: dictationAutoSend ?? this.dictationAutoSend,
       dictationAutoSendSeconds:
           dictationAutoSendSeconds ?? this.dictationAutoSendSeconds,
+      dictationEngine: dictationEngine ?? this.dictationEngine,
+      whisperModel: whisperModel ?? this.whisperModel,
+      dictationVocab: dictationVocab ?? this.dictationVocab,
+      dictationSimplifiedChinese:
+          dictationSimplifiedChinese ?? this.dictationSimplifiedChinese,
       hubTtsUrl: hubTtsUrl ?? this.hubTtsUrl,
       hubTtsVoiceEn: hubTtsVoiceEn ?? this.hubTtsVoiceEn,
       hubTtsVoiceZh: hubTtsVoiceZh ?? this.hubTtsVoiceZh,
-      talkOver: talkOver ?? this.talkOver,
+      talkOverMode: talkOverMode ?? this.talkOverMode,
+      talkOverEngine: talkOverEngine ?? this.talkOverEngine,
       wakeWordEnabled: wakeWordEnabled ?? this.wakeWordEnabled,
-      wakeWordPhrase: wakeWordPhrase ?? this.wakeWordPhrase,
+      wakePhrase: wakePhrase ?? this.wakePhrase,
       wakeWordChime: wakeWordChime ?? this.wakeWordChime,
       wakeWordSensitivity: wakeWordSensitivity ?? this.wakeWordSensitivity,
       dictationLocale: dictationLocale ?? this.dictationLocale,
@@ -492,12 +527,17 @@ class AppSettings {
       'dictationVoiceCommands': dictationVoiceCommands,
       'dictationAutoSend': dictationAutoSend,
       'dictationAutoSendSeconds': dictationAutoSendSeconds,
+      'dictationEngine': dictationEngine,
+      'whisperModel': whisperModel,
+      'dictationVocab': dictationVocab,
+      'dictationSimplifiedChinese': dictationSimplifiedChinese,
       'hubTtsUrl': hubTtsUrl,
       'hubTtsVoiceEn': hubTtsVoiceEn,
       'hubTtsVoiceZh': hubTtsVoiceZh,
-      'talkOver': talkOver,
+      'talkOverMode': talkOverMode,
+      'talkOverEngine': talkOverEngine,
       'wakeWordEnabled': wakeWordEnabled,
-      'wakeWordPhrase': wakeWordPhrase,
+      'wakePhrase': wakePhrase,
       'wakeWordChime': wakeWordChime,
       'wakeWordSensitivity': wakeWordSensitivity,
       'dictationLocale': dictationLocale,
@@ -610,12 +650,18 @@ class AppSettings {
       dictationAutoSendSeconds: normalizeAutoSendSeconds(
         (map['dictationAutoSendSeconds'] as num?)?.toInt(),
       ),
+      dictationEngine: map['dictationEngine'] as String? ?? 'auto',
+      whisperModel: map['whisperModel'] as String? ?? 'small',
+      dictationVocab: map['dictationVocab'] as String? ?? defaultDictationVocab,
+      dictationSimplifiedChinese:
+          map['dictationSimplifiedChinese'] as bool? ?? true,
       hubTtsUrl: map['hubTtsUrl'] as String? ?? '',
       hubTtsVoiceEn: map['hubTtsVoiceEn'] as String? ?? '',
       hubTtsVoiceZh: map['hubTtsVoiceZh'] as String? ?? '',
-      talkOver: map['talkOver'] as bool? ?? false,
+      talkOverMode: map['talkOverMode'] as String? ?? 'auto',
+      talkOverEngine: map['talkOverEngine'] as String? ?? 'built-in',
       wakeWordEnabled: map['wakeWordEnabled'] as bool? ?? false,
-      wakeWordPhrase: map['wakeWordPhrase'] as String? ?? 'hey local mind',
+      wakePhrase: map['wakePhrase'] as String? ?? defaultWakePhrase,
       wakeWordChime: map['wakeWordChime'] as bool? ?? true,
       wakeWordSensitivity: map['wakeWordSensitivity'] as String? ?? 'normal',
       dictationLocale: map['dictationLocale'] as String? ?? '',
@@ -741,6 +787,14 @@ enum ThinkingDisplay {
     orElse: () => ThinkingDisplay.twoLines,
   );
 }
+
+/// The wake phrase to start with (user decision C).
+const defaultWakePhrase = 'hey mind';
+
+/// Whisper's word list to start with (PerfTrack's DEFAULT_VOCAB + LocalMind).
+const defaultDictationVocab =
+    'LocalMind, PerfTrack, Copilot, Whisper, LinkWatch, CustRes, AXN, LP9, '
+    'llama-server, models.ini, relay, FMEA, RE budget, VBR, MAN, YAN';
 
 /// Auto-send pauses offered in settings, in seconds.
 const autoSendSecondsChoices = [1, 2, 3, 5];

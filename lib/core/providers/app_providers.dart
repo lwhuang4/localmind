@@ -183,11 +183,22 @@ class SettingsNotifier extends Notifier<AppSettings> {
       _update(state.copyWith(hubTtsVoiceEn: value));
   void setHubTtsVoiceZh(String value) =>
       _update(state.copyWith(hubTtsVoiceZh: value));
-  void setTalkOver(bool value) => _update(state.copyWith(talkOver: value));
+  void setDictationEngine(String value) =>
+      _update(state.copyWith(dictationEngine: value));
+  void setWhisperModel(String value) =>
+      _update(state.copyWith(whisperModel: value));
+  void setDictationVocab(String value) =>
+      _update(state.copyWith(dictationVocab: value.trim()));
+  void setDictationSimplifiedChinese(bool value) =>
+      _update(state.copyWith(dictationSimplifiedChinese: value));
+  void setTalkOverMode(String value) =>
+      _update(state.copyWith(talkOverMode: value));
+  void setTalkOverEngine(String value) =>
+      _update(state.copyWith(talkOverEngine: value));
   void setWakeWordEnabled(bool value) =>
       _update(state.copyWith(wakeWordEnabled: value));
-  void setWakeWordPhrase(String value) =>
-      _update(state.copyWith(wakeWordPhrase: value.trim().toLowerCase()));
+  void setWakePhrase(String value) =>
+      _update(state.copyWith(wakePhrase: value.trim().toLowerCase()));
   void setWakeWordChime(bool value) =>
       _update(state.copyWith(wakeWordChime: value));
   void setWakeWordSensitivity(String value) =>
