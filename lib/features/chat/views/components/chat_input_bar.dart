@@ -414,7 +414,11 @@ class ChatInputBarState extends ConsumerState<ChatInputBar>
     _dictation = DictationSnapshot.of(_controller.value);
     await ref
         .read(sttProvider.notifier)
-        .startListening(onResult: _onSpeechResult, onFinal: _onSpeechFinal);
+        .startListening(
+          onResult: _onSpeechResult,
+          onFinal: _onSpeechFinal,
+          continuous: ref.read(settingsProvider).dictationContinuous,
+        );
   }
 
   void _onSpeechResult(String words) {

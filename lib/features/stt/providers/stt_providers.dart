@@ -43,14 +43,30 @@ class SttState {
 }
 
 class SttNotifier extends Notifier<SttState> {
-  SttNotifier({SpeechToText Function()? speechFactory})
-    : _speechFactory = speechFactory ?? SpeechToText.new;
+  SttNotifier({
+    SpeechToText Function()? speechFactory,
+    DateTime Function()? clock,
+  }) : _speechFactory = speechFactory ?? SpeechToText.new,
+       _clock = clock ?? DateTime.now;
 
   /// Delay before re-listening after an `error_client`, giving the platform
   /// recognizer time to release the previous session.
   static const clientErrorRetryDelay = Duration(milliseconds: 300);
 
+  /// Continuous mode: wait this long after the recognizer stops before
+  /// starting it again (Android needs ~300 ms to release it).
+  static const continuousRestartDelay = Duration(milliseconds: 300);
+
+  /// Continuous mode ends after this long without any words.
+  static const continuousQuietLimit = Duration(seconds: 120);
+
+  /// Errors that just mean "nothing was said": continuous mode restarts.
+  static const _quietErrors = {'error_no_match', 'error_speech_timeout'};
+
   final SpeechToText Function() _speechFactory;
+  final DateTime Function() _clock;
+  bool _continuous = false;
+  DateTime _lastWordsAt = DateTime.fromMillisecondsSinceEpoch(0);
   late SpeechToText _speech;
   bool _isInit = false;
   Future<bool>? _initialization;
@@ -97,6 +113,9 @@ class SttNotifier extends Notifier<SttState> {
           if (val.errorMsg == 'error_client' && _retryAfterClientError()) {
             return;
           }
+          if (_quietErrors.contains(val.errorMsg) && _restartIfContinuous()) {
+            return;
+          }
           if (_switchedRecognizerForRetry) {
             // The other recognizer didn't help either; go back to the
             // original one for the next attempt.
@@ -115,6 +134,7 @@ class SttNotifier extends Notifier<SttState> {
           if (val == 'listening') {
             state = state.copyWith(isListening: true);
           } else if (val == 'notListening' || val == 'done') {
+            if (_restartIfContinuous()) return;
             state = state.copyWith(isListening: false);
           }
         },
@@ -145,6 +165,7 @@ class SttNotifier extends Notifier<SttState> {
     required void Function(String) onResult,
     void Function(String)? onFinal,
     SoundLevelChange? onSoundLevelChange,
+    bool continuous = false,
   }) async {
     final available = await initSpeech();
     if (!ref.mounted) return;
@@ -160,6 +181,8 @@ class SttNotifier extends Notifier<SttState> {
       recognizedWords: '',
       clearError: true,
     );
+    _continuous = continuous;
+    _lastWordsAt = _clock();
     _retriedClientError = false;
     _switchedRecognizerForRetry = false;
     _relisten = () => _listen(
@@ -183,6 +206,7 @@ class SttNotifier extends Notifier<SttState> {
         onResult: (result) {
           if (!ref.mounted) return;
           final words = cleanRecognizedSpeech(result.recognizedWords);
+          if (words.isNotEmpty) _lastWordsAt = _clock();
           state = state.copyWith(recognizedWords: words);
           onResult(words);
           if (result.finalResult && onFinal != null) {
@@ -243,7 +267,29 @@ class SttNotifier extends Notifier<SttState> {
     return true;
   }
 
+  /// Continuous mode: starts listening again after the recognizer stopped on
+  /// its own. Returns false (the caller ends listening) when not continuous,
+  /// stopped by the user, or quiet for [continuousQuietLimit].
+  bool _restartIfContinuous() {
+    final relisten = _relisten;
+    if (!_continuous || relisten == null) return false;
+    if (_clock().difference(_lastWordsAt) >= continuousQuietLimit) {
+      _continuous = false;
+      return false;
+    }
+    final session = _session;
+    unawaited(() async {
+      await Future<void>.delayed(continuousRestartDelay);
+      if (!ref.mounted || _session != session || _relisten != relisten) {
+        return;
+      }
+      await relisten();
+    }());
+    return true;
+  }
+
   Future<void> stopListening() async {
+    _continuous = false;
     // Invalidate the current session so any in-flight status callbacks
     // are ignored.
     _relisten = null;
@@ -259,6 +305,7 @@ class SttNotifier extends Notifier<SttState> {
   }
 
   Future<void> cancelListening() async {
+    _continuous = false;
     _relisten = null;
     _session++;
     _activeSession = -1;

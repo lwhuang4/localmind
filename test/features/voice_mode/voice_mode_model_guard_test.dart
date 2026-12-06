@@ -221,6 +221,7 @@ class _RecordingSttNotifier extends SttNotifier {
     required void Function(String) onResult,
     void Function(String)? onFinal,
     SoundLevelChange? onSoundLevelChange,
+    bool continuous = false,
   }) async {
     events.add('startListening');
     startCount++;
