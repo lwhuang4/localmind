@@ -24,9 +24,11 @@ class TokenRateCalibration {
 
   static const prefsKey = 'tokenRateCharsPerToken';
 
-  /// Until a server's usage has been seen: code and thinking run about
-  /// 2–3 characters a token, prose about 4.
-  static const defaultCharsPerToken = 3.0;
+  /// Until any model on a server has finished a reply: the middle of what
+  /// Qwen4 (llama.cpp) and Qwen3.8 Flash Next (TensorFold) measured on AXN,
+  /// 2.05–2.8 characters a token for code and thinking. Prose runs higher
+  /// (about 4), so a first prose reply reads high until it is learnt.
+  static const defaultCharsPerToken = 2.4;
 
   /// Weight of the newest reply in the running average.
   static const _newWeight = 0.5;
@@ -37,8 +39,19 @@ class TokenRateCalibration {
   static String keyFor(String serverId, String? modelId) =>
       '$serverId|${modelId ?? ''}';
 
-  double charsPerToken(String key) =>
-      _charsPerToken[key] ?? defaultCharsPerToken;
+  /// The learnt value for [key]; for a model not seen yet, the average of
+  /// the server's other models, then [defaultCharsPerToken].
+  double charsPerToken(String key) {
+    final known = _charsPerToken[key];
+    if (known != null) return known;
+    final server = key.substring(0, key.indexOf('|') + 1);
+    final siblings = [
+      for (final entry in _charsPerToken.entries)
+        if (entry.key.startsWith(server)) entry.value,
+    ];
+    if (siblings.isEmpty) return defaultCharsPerToken;
+    return siblings.reduce((a, b) => a + b) / siblings.length;
+  }
 
   /// Learns from a finished reply: [tokens] from the server's usage and
   /// the [chars] it streamed (answer and thinking).
