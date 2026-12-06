@@ -133,6 +133,10 @@ class AppSettings {
   /// `'low'`, `'normal'` or `'high'`.
   final String wakeWordSensitivity;
 
+  /// Keep the screen on while a chat is on screen and the app is in the
+  /// foreground (PerfTrack 2.8 keepOn, off by default).
+  final bool keepScreenOnInChat;
+
   /// STT locale id for dictation, e.g. `'zh-CN'`. `''` = the phone's default.
   final String dictationLocale;
 
@@ -250,6 +254,7 @@ class AppSettings {
     this.wakePhrase = defaultWakePhrase,
     this.wakeWordChime = true,
     this.wakeWordSensitivity = 'normal',
+    this.keepScreenOnInChat = false,
     this.dictationLocale = '',
     this.ttsSystemVoiceZh = '',
     this.alwaysAllowedTools = const [],
@@ -336,6 +341,7 @@ class AppSettings {
     String? wakePhrase,
     bool? wakeWordChime,
     String? wakeWordSensitivity,
+    bool? keepScreenOnInChat,
     String? dictationLocale,
     String? ttsSystemVoiceZh,
     List<String>? alwaysAllowedTools,
@@ -445,6 +451,7 @@ class AppSettings {
       wakePhrase: wakePhrase ?? this.wakePhrase,
       wakeWordChime: wakeWordChime ?? this.wakeWordChime,
       wakeWordSensitivity: wakeWordSensitivity ?? this.wakeWordSensitivity,
+      keepScreenOnInChat: keepScreenOnInChat ?? this.keepScreenOnInChat,
       dictationLocale: dictationLocale ?? this.dictationLocale,
       ttsSystemVoiceZh: ttsSystemVoiceZh ?? this.ttsSystemVoiceZh,
       alwaysAllowedTools: alwaysAllowedTools ?? this.alwaysAllowedTools,
@@ -540,6 +547,7 @@ class AppSettings {
       'wakePhrase': wakePhrase,
       'wakeWordChime': wakeWordChime,
       'wakeWordSensitivity': wakeWordSensitivity,
+      'keepScreenOnInChat': keepScreenOnInChat,
       'dictationLocale': dictationLocale,
       'ttsSystemVoiceZh': ttsSystemVoiceZh,
       'alwaysAllowedTools': alwaysAllowedTools,
@@ -664,6 +672,7 @@ class AppSettings {
       wakePhrase: map['wakePhrase'] as String? ?? defaultWakePhrase,
       wakeWordChime: map['wakeWordChime'] as bool? ?? true,
       wakeWordSensitivity: map['wakeWordSensitivity'] as String? ?? 'normal',
+      keepScreenOnInChat: map['keepScreenOnInChat'] as bool? ?? false,
       dictationLocale: map['dictationLocale'] as String? ?? '',
       ttsSystemVoiceZh: map['ttsSystemVoiceZh'] as String? ?? '',
       alwaysAllowedTools: [

@@ -1,17 +1,22 @@
 import 'dart:io';
 import 'package:flutter/services.dart';
-import 'package:wakelock_plus/wakelock_plus.dart';
 import '../logger/app_logger.dart';
+import 'screen_keep_awake.dart';
 
 class ChatBackgroundService {
-  ChatBackgroundService({MethodChannel? channel, bool? supportedPlatform})
-    : _channel = channel ?? const MethodChannel(_channelName),
-      _isAndroid = supportedPlatform ?? Platform.isAndroid;
+  ChatBackgroundService({
+    MethodChannel? channel,
+    bool? supportedPlatform,
+    ScreenKeepAwake? keepAwake,
+  }) : _channel = channel ?? const MethodChannel(_channelName),
+       _isAndroid = supportedPlatform ?? Platform.isAndroid,
+       _keepAwake = keepAwake ?? ScreenKeepAwake.shared;
 
   static const _channelName = 'localmind/chat_background';
 
   final MethodChannel _channel;
   final bool _isAndroid;
+  final ScreenKeepAwake _keepAwake;
   int _holders = 0;
   bool _isMicActive = false;
 
@@ -27,7 +32,7 @@ class ChatBackgroundService {
       if (_isAndroid) {
         await _channel.invokeMethod('startForeground');
       }
-      await WakelockPlus.enable();
+      await _keepAwake.acquire('backgroundChat');
     } catch (e) {
       Log.error('Failed to start background chat service: $e');
     }
@@ -41,7 +46,7 @@ class ChatBackgroundService {
       if (_isAndroid) {
         await _channel.invokeMethod('stopForeground');
       }
-      await WakelockPlus.disable();
+      await _keepAwake.release('backgroundChat');
     } catch (e) {
       Log.error('Failed to stop background chat service: $e');
     }

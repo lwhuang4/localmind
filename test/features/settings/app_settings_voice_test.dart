@@ -16,6 +16,7 @@ void main() {
     expect(s.wakePhrase, 'hey mind');
     expect(s.wakeWordChime, isTrue);
     expect(s.wakeWordSensitivity, 'normal');
+    expect(s.keepScreenOnInChat, isFalse);
   });
 
   test('voice settings round-trip', () {
@@ -28,6 +29,7 @@ void main() {
       talkOverEngine: 'aec3',
       wakeWordEnabled: true,
       wakeWordSensitivity: 'high',
+      keepScreenOnInChat: true,
     );
     final r = AppSettings.fromMap(s.toMap());
     expect(r.dictationAutoSend, isFalse);
@@ -38,6 +40,7 @@ void main() {
     expect(r.talkOverEngine, 'aec3');
     expect(r.wakeWordEnabled, isTrue);
     expect(r.wakeWordSensitivity, 'high');
+    expect(r.keepScreenOnInChat, isTrue);
   });
 
   test('the old talkOver switch is not read: talk-over is auto', () {

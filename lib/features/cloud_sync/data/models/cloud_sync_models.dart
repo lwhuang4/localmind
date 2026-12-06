@@ -273,6 +273,7 @@ class CloudSyncSnapshot {
     'wakePhrase',
     'wakeWordChime',
     'wakeWordSensitivity',
+    'keepScreenOnInChat',
     'dictationLocale',
     'ttsSystemVoiceZh',
     'alwaysAllowedTools',

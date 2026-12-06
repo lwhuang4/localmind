@@ -71,6 +71,7 @@ class VoiceInputPage extends ConsumerWidget {
     l10n.talk_over_engine,
     l10n.wake_word,
     l10n.wake_phrase,
+    l10n.keep_screen_on_in_chat,
   ];
 
   @override
@@ -188,6 +189,13 @@ class VoiceInputPage extends ConsumerWidget {
               ),
             ),
           const WakeWordSettings(),
+          SwitchListTile(
+            key: const ValueKey('keep_screen_on_in_chat'),
+            title: Text(l10n.keep_screen_on_in_chat),
+            subtitle: Text(l10n.keep_screen_on_in_chat_desc),
+            value: settings.keepScreenOnInChat,
+            onChanged: notifier.setKeepScreenOnInChat,
+          ),
         ],
       ),
     );

@@ -7970,6 +7970,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'it failed: {error}'**
   String wake_reason_failed(String error);
+
+  /// No description provided for @keep_screen_on_in_chat.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the screen on in chat'**
+  String get keep_screen_on_in_chat;
+
+  /// No description provided for @keep_screen_on_in_chat_desc.
+  ///
+  /// In en, this message translates to:
+  /// **'Keeps the screen awake while a chat is on screen and the app is in the foreground'**
+  String get keep_screen_on_in_chat_desc;
 }
 
 class _AppLocalizationsDelegate

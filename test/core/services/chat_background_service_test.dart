@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:localmind/core/services/chat_background_service.dart';
+import 'package:localmind/core/services/screen_keep_awake.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -42,6 +43,24 @@ void main() {
 
     await service.stop();
     expect(calls, ['startForeground', 'stopForeground']);
+  });
+
+  test('the wakelock stays on while the chat screen still holds it', () async {
+    final wakelock = <bool>[];
+    final awake = ScreenKeepAwake(apply: (on) async => wakelock.add(on));
+    final service = ChatBackgroundService(
+      channel: channel,
+      supportedPlatform: true,
+      keepAwake: awake,
+    );
+
+    await awake.acquire('chat'); // the chat screen wants the screen on
+    await service.start();
+    await service.stop();
+    expect(wakelock, [true]); // reply over, but the chat is still open
+
+    await awake.release('chat');
+    expect(wakelock, [true, false]); // last holder gone: finally off
   });
 
   test('a stop issued while the start is in flight still stops', () async {

@@ -26,6 +26,7 @@ import 'components/top_bar/persona_indicator.dart';
 import 'components/top_bar/screen_app_bar.dart';
 import 'components/message_list/message_area.dart';
 import 'components/chat_bottom_bar.dart';
+import 'components/chat_screen_keep_awake.dart';
 import 'package:localmind/core/models/enums.dart';
 import 'package:localmind/features/conversations/views/components/conversation_list.dart';
 import 'package:localmind/features/personas/views/components/persona_picker_sheet.dart';
@@ -92,12 +93,18 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       },
     );
 
-    return _ChatBody(
-      scrollController: _scrollController,
-      inputFocusNode: _inputFocusNode,
-      autoScroll: _autoScroll,
-      onModelPicker: () => _showModelPicker(context),
-      onMenuAction: (action) => _handleMenuAction(action, context),
+    return Stack(
+      children: [
+        _ChatBody(
+          scrollController: _scrollController,
+          inputFocusNode: _inputFocusNode,
+          autoScroll: _autoScroll,
+          onModelPicker: () => _showModelPicker(context),
+          onMenuAction: (action) => _handleMenuAction(action, context),
+        ),
+        // Holds the screen on while this chat is on screen (setting-backed).
+        const Positioned(top: 0, left: 0, child: ChatScreenKeepAwake()),
+      ],
     );
   }
 

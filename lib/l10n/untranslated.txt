@@ -249,7 +249,9 @@
     "wake_reason_no_model",
     "wake_reason_bad_phrase",
     "wake_reason_wait",
-    "wake_reason_failed"
+    "wake_reason_failed",
+    "keep_screen_on_in_chat",
+    "keep_screen_on_in_chat_desc"
   ],
 
   "bn": [
@@ -506,7 +508,9 @@
     "wake_reason_no_model",
     "wake_reason_bad_phrase",
     "wake_reason_wait",
-    "wake_reason_failed"
+    "wake_reason_failed",
+    "keep_screen_on_in_chat",
+    "keep_screen_on_in_chat_desc"
   ],
 
   "de": [
@@ -763,7 +767,9 @@
     "wake_reason_no_model",
     "wake_reason_bad_phrase",
     "wake_reason_wait",
-    "wake_reason_failed"
+    "wake_reason_failed",
+    "keep_screen_on_in_chat",
+    "keep_screen_on_in_chat_desc"
   ],
 
   "es": [
@@ -1020,7 +1026,9 @@
     "wake_reason_no_model",
     "wake_reason_bad_phrase",
     "wake_reason_wait",
-    "wake_reason_failed"
+    "wake_reason_failed",
+    "keep_screen_on_in_chat",
+    "keep_screen_on_in_chat_desc"
   ],
 
   "fr": [
@@ -1277,7 +1285,9 @@
     "wake_reason_no_model",
     "wake_reason_bad_phrase",
     "wake_reason_wait",
-    "wake_reason_failed"
+    "wake_reason_failed",
+    "keep_screen_on_in_chat",
+    "keep_screen_on_in_chat_desc"
   ],
 
   "hi": [
@@ -1534,7 +1544,9 @@
     "wake_reason_no_model",
     "wake_reason_bad_phrase",
     "wake_reason_wait",
-    "wake_reason_failed"
+    "wake_reason_failed",
+    "keep_screen_on_in_chat",
+    "keep_screen_on_in_chat_desc"
   ],
 
   "it": [
@@ -1791,7 +1803,9 @@
     "wake_reason_no_model",
     "wake_reason_bad_phrase",
     "wake_reason_wait",
-    "wake_reason_failed"
+    "wake_reason_failed",
+    "keep_screen_on_in_chat",
+    "keep_screen_on_in_chat_desc"
   ],
 
   "ja": [
@@ -2048,7 +2062,9 @@
     "wake_reason_no_model",
     "wake_reason_bad_phrase",
     "wake_reason_wait",
-    "wake_reason_failed"
+    "wake_reason_failed",
+    "keep_screen_on_in_chat",
+    "keep_screen_on_in_chat_desc"
   ],
 
   "ko": [
@@ -2291,7 +2307,9 @@
     "wake_reason_no_model",
     "wake_reason_bad_phrase",
     "wake_reason_wait",
-    "wake_reason_failed"
+    "wake_reason_failed",
+    "keep_screen_on_in_chat",
+    "keep_screen_on_in_chat_desc"
   ],
 
   "pl": [
@@ -2404,7 +2422,9 @@
     "wake_reason_no_model",
     "wake_reason_bad_phrase",
     "wake_reason_wait",
-    "wake_reason_failed"
+    "wake_reason_failed",
+    "keep_screen_on_in_chat",
+    "keep_screen_on_in_chat_desc"
   ],
 
   "pt": [
@@ -2647,7 +2667,9 @@
     "wake_reason_no_model",
     "wake_reason_bad_phrase",
     "wake_reason_wait",
-    "wake_reason_failed"
+    "wake_reason_failed",
+    "keep_screen_on_in_chat",
+    "keep_screen_on_in_chat_desc"
   ],
 
   "ro": [
@@ -2760,7 +2782,9 @@
     "wake_reason_no_model",
     "wake_reason_bad_phrase",
     "wake_reason_wait",
-    "wake_reason_failed"
+    "wake_reason_failed",
+    "keep_screen_on_in_chat",
+    "keep_screen_on_in_chat_desc"
   ],
 
   "ru": [
@@ -3017,7 +3041,9 @@
     "wake_reason_no_model",
     "wake_reason_bad_phrase",
     "wake_reason_wait",
-    "wake_reason_failed"
+    "wake_reason_failed",
+    "keep_screen_on_in_chat",
+    "keep_screen_on_in_chat_desc"
   ],
 
   "tr": [
@@ -3274,7 +3300,9 @@
     "wake_reason_no_model",
     "wake_reason_bad_phrase",
     "wake_reason_wait",
-    "wake_reason_failed"
+    "wake_reason_failed",
+    "keep_screen_on_in_chat",
+    "keep_screen_on_in_chat_desc"
   ],
 
   "vi": [
@@ -3387,7 +3415,9 @@
     "wake_reason_no_model",
     "wake_reason_bad_phrase",
     "wake_reason_wait",
-    "wake_reason_failed"
+    "wake_reason_failed",
+    "keep_screen_on_in_chat",
+    "keep_screen_on_in_chat_desc"
   ],
 
   "zh": [
@@ -3644,7 +3674,9 @@
     "wake_reason_no_model",
     "wake_reason_bad_phrase",
     "wake_reason_wait",
-    "wake_reason_failed"
+    "wake_reason_failed",
+    "keep_screen_on_in_chat",
+    "keep_screen_on_in_chat_desc"
   ],
 
   "zh_TW": [
@@ -3901,6 +3933,8 @@
     "wake_reason_no_model",
     "wake_reason_bad_phrase",
     "wake_reason_wait",
-    "wake_reason_failed"
+    "wake_reason_failed",
+    "keep_screen_on_in_chat",
+    "keep_screen_on_in_chat_desc"
   ]
 }

@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:wakelock_plus/wakelock_plus.dart';
+import '../../../core/services/screen_keep_awake.dart';
 
 import 'model_downloader.dart';
 import 'piper_tts_model.dart';
@@ -58,7 +58,7 @@ class PiperTtsDownloader {
       final cancelToken = CancelToken();
       _cancelTokens[variant] = cancelToken;
       final engineDir = await _getEngineDir();
-      await WakelockPlus.enable();
+      await ScreenKeepAwake.shared.acquire('piperDownload');
 
       try {
         final tempDir = await getTemporaryDirectory();
@@ -122,7 +122,7 @@ class PiperTtsDownloader {
       } finally {
         _cancelTokens.remove(variant);
         if (_cancelTokens.isEmpty) {
-          await WakelockPlus.disable();
+          await ScreenKeepAwake.shared.release('piperDownload');
         }
         await controller.close();
       }

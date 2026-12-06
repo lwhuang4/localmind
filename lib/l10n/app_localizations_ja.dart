@@ -4382,4 +4382,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String wake_reason_failed(String error) {
     return 'it failed: $error';
   }
+
+  @override
+  String get keep_screen_on_in_chat => 'Keep the screen on in chat';
+
+  @override
+  String get keep_screen_on_in_chat_desc =>
+      'Keeps the screen awake while a chat is on screen and the app is in the foreground';
 }

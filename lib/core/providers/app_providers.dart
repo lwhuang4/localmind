@@ -201,6 +201,8 @@ class SettingsNotifier extends Notifier<AppSettings> {
       _update(state.copyWith(wakePhrase: value.trim().toLowerCase()));
   void setWakeWordChime(bool value) =>
       _update(state.copyWith(wakeWordChime: value));
+  void setKeepScreenOnInChat(bool value) =>
+      _update(state.copyWith(keepScreenOnInChat: value));
   void setWakeWordSensitivity(String value) =>
       _update(state.copyWith(wakeWordSensitivity: value));
   void setDictationLocale(String value) =>
