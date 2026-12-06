@@ -189,19 +189,46 @@ void main() {
     test('counts text, learnt from usage, per server and model', () {
       final rates = TokenRateCalibration();
       const tf = 'aigate|qwen3.8-flash-next-iq4_xs';
-      // Before any usage: 3 characters a token.
-      expect(rates.estimate(tf, 3072), 1024);
+      // Before any usage: 2.4 characters a token.
+      expect(rates.estimate(tf, 3072), 1280);
       // The captured TensorFold run: 1500 tokens in 3072 characters
       // (284 deltas, 5.3 tokens each).
       rates.record(tf, tokens: 1500, chars: 3072);
       expect(rates.estimate(tf, 3072), 1500);
-      // Other servers and models keep their own rate.
-      expect(rates.charsPerToken('aigate|qwen4-35b-a3b'), 3.0);
+      // A new model on the same server starts from the server's value;
+      // other servers keep the default.
+      expect(
+        rates.charsPerToken('aigate|qwen4-35b-a3b'),
+        closeTo(2.048, 0.001),
+      );
+      expect(rates.charsPerToken('ollama|qwen4-35b-a3b'), 2.4);
       // Newer replies move it half way.
       rates.record(tf, tokens: 1000, chars: 4000);
       expect(rates.charsPerToken(tf), closeTo((2.048 + 4) / 2, 0.001));
       rates.record(tf, tokens: 0, chars: 10);
       expect(rates.charsPerToken(tf), closeTo(3.024, 0.001));
+      rates.record('aigate|qwen4-35b-a3b', tokens: 1000, chars: 2100);
+      expect(
+        rates.charsPerToken('aigate|new-model'),
+        closeTo((3.024 + 2.1) / 2, 0.001),
+      );
+    });
+
+    test('a first TensorFold reply reads within 15 % of the server', () {
+      // The S26U reply of 2026-12-05 16:02: 9773 tokens decoded in 139.7 s
+      // (70.0 tok/s) over 2343 rounds, about 4.2 tokens a delta. Its text
+      // ran 2.05 characters a token (as measured on AXN with thinking off).
+      final rates = TokenRateCalibration();
+      const key = 'aigate|qwen3.8-flash-next-iq4_xs';
+      const tokens = 9773, seconds = 139.7;
+      final chars = (tokens * 2.05).round();
+      var streamed = 0;
+      final perDelta = [8, 9, 8, 9, 9]; // ~4.2 tokens x 2.05 characters
+      for (var k = 0; streamed < chars; k++) {
+        streamed = (streamed + perDelta[k % perDelta.length]).clamp(0, chars);
+      }
+      final live = rates.estimate(key, streamed) / seconds;
+      expect(live, closeTo(70.0, 70.0 * 0.15));
     });
 
     test('rates survive a restart', () async {
@@ -210,7 +237,7 @@ void main() {
       TokenRateCalibration(prefs).record('s|m', tokens: 100, chars: 250);
       expect(TokenRateCalibration(prefs).charsPerToken('s|m'), 2.5);
       await prefs.setString(TokenRateCalibration.prefsKey, 'not json');
-      expect(TokenRateCalibration(prefs).charsPerToken('s|m'), 3.0);
+      expect(TokenRateCalibration(prefs).charsPerToken('s|m'), 2.4);
     });
   });
 }
