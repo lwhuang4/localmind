@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:hugeicons/hugeicons.dart';
@@ -26,6 +27,8 @@ import '../../models/data/models/model_info.dart';
 import '../../on_device/providers/on_device_providers.dart';
 import '../../personas/providers/personas_providers.dart';
 import '../../servers/providers/server_providers.dart';
+import '../../tts/data/system_tts_configuration.dart';
+import '../../tts/data/voice_preview.dart';
 import '../../tts/providers/tts_providers.dart';
 import '../data/models/app_settings.dart';
 import 'data_backup_actions.dart';
@@ -2704,30 +2707,52 @@ class _SystemChineseVoiceSetting extends ConsumerWidget {
       }
     }
 
+    final preview = ref.read(voicePreviewProvider);
+    void play(String json) {
+      final voice = SystemTtsConfiguration.decodeVoice(json);
+      if (voice != null) unawaited(preview.play(voice));
+    }
+
     return ListTile(
       title: Text(l10n.tts_chinese_voice),
       subtitle: Text(l10n.tts_chinese_voice_desc),
-      trailing: DropdownButton<String>(
-        key: const ValueKey('tts_system_voice_zh'),
-        value: current,
-        items: [
-          DropdownMenuItem(
-            value: '',
-            child: Text(l10n.tts_voice_engine_default),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            key: const ValueKey('tts_system_voice_zh_preview'),
+            icon: const Icon(Icons.play_arrow),
+            tooltip: l10n.tts_chinese_voice,
+            onPressed: current.isEmpty ? null : () => play(current),
           ),
-          for (final v in voices)
-            DropdownMenuItem(value: _encode(v), child: Text(_label(v))),
-          if (current.isNotEmpty && !values.contains(current))
-            DropdownMenuItem(
-              value: current,
-              child: Text(
-                decode(current) == null ? current : _label(decode(current)!),
+          DropdownButton<String>(
+            key: const ValueKey('tts_system_voice_zh'),
+            value: current,
+            items: [
+              DropdownMenuItem(
+                value: '',
+                child: Text(l10n.tts_voice_engine_default),
               ),
-            ),
+              for (final v in voices)
+                DropdownMenuItem(value: _encode(v), child: Text(_label(v))),
+              if (current.isNotEmpty && !values.contains(current))
+                DropdownMenuItem(
+                  value: current,
+                  child: Text(
+                    decode(current) == null
+                        ? current
+                        : _label(decode(current)!),
+                  ),
+                ),
+            ],
+            onChanged: (value) {
+              if (value == null) return;
+              onChanged(value);
+              // Hear what was picked, right away.
+              play(value);
+            },
+          ),
         ],
-        onChanged: (value) {
-          if (value != null) onChanged(value);
-        },
       ),
     );
   }

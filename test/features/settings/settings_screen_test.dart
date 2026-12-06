@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -13,6 +14,7 @@ import 'package:localmind/features/personas/providers/personas_providers.dart';
 import 'package:localmind/features/servers/data/models/server.dart';
 import 'package:localmind/features/servers/providers/server_providers.dart';
 import 'package:localmind/features/settings/views/settings_screen.dart';
+import 'package:localmind/features/tts/data/voice_preview.dart';
 import 'package:localmind/features/tts/providers/tts_providers.dart';
 import 'package:localmind/l10n/app_localizations.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -230,8 +232,31 @@ void main() {
         ),
       ],
     );
+    const channel = MethodChannel('flutter_tts');
+    final ttsCalls = <MethodCall>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          ttsCalls.add(call);
+          if (call.method == 'getDefaultVoice') {
+            return const {'name': 'engdefault', 'locale': 'en-US'};
+          }
+          return 1;
+        });
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null),
+    );
     final dropdown = find.byKey(const ValueKey('tts_system_voice_zh'));
     expect(dropdown, findsOneWidget);
+    // Disabled until a voice is chosen.
+    expect(
+      tester
+          .widget<IconButton>(
+            find.byKey(const ValueKey('tts_system_voice_zh_preview')),
+          )
+          .onPressed,
+      isNull,
+    );
     await tester.scrollUntilVisible(
       dropdown,
       300,
@@ -251,5 +276,22 @@ void main() {
       container.read(settingsProvider).ttsSystemVoiceZh,
       jsonEncode(const {'locale': 'zh-CN', 'name': 'xiaowei'}),
     );
+    // The picked voice speaks its sample and the engine voice is restored.
+    final spoken = ttsCalls
+        .where((c) => c.method == 'speak')
+        .map((c) => c.arguments is Map ? c.arguments['text'] : c.arguments)
+        .toList();
+    expect(spoken, [VoicePreview.zhSample]);
+    expect(ttsCalls.last.method, 'setVoice');
+    expect(ttsCalls.last.arguments, const {
+      'name': 'engdefault',
+      'locale': 'en-US',
+    });
+    // The row now offers a replay button.
+    final replay = find.byKey(const ValueKey('tts_system_voice_zh_preview'));
+    expect(replay, findsOneWidget);
+    await tester.tap(replay);
+    await tester.pumpAndSettle();
+    expect(ttsCalls.where((c) => c.method == 'speak'), hasLength(2));
   });
 }

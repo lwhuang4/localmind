@@ -37,9 +37,9 @@ class SystemTtsConfiguration {
     required String text,
     required String zhVoiceJson,
   }) async {
-    final zhVoice = _decodeVoice(zhVoiceJson);
+    final zhVoice = decodeVoice(zhVoiceJson);
     if (zhVoice != null && TtsTextProcessor.speechLanguage(text) == 'zh-CN') {
-      if (!_zhApplied) _restoreVoice = await _defaultVoice(tts);
+      if (!_zhApplied) _restoreVoice = await defaultVoice(tts);
       await tts.setLanguage('zh-CN');
       await tts.setVoice(zhVoice);
       _zhApplied = true;
@@ -57,7 +57,7 @@ class SystemTtsConfiguration {
     }
   }
 
-  static Future<Map<String, String>?> _defaultVoice(FlutterTts tts) async {
+  static Future<Map<String, String>?> defaultVoice(FlutterTts tts) async {
     try {
       final raw = await tts.getDefaultVoice;
       if (raw is! Map) return null;
@@ -74,7 +74,7 @@ class SystemTtsConfiguration {
 
   /// The voice as `flutter_tts` reported it from `getVoices` (Android needs
   /// `name` + `locale`, iOS `identifier`), or null when unusable.
-  static Map<String, String>? _decodeVoice(String json) {
+  static Map<String, String>? decodeVoice(String json) {
     if (json.isEmpty) return null;
     try {
       final decoded = jsonDecode(json);
