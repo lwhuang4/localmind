@@ -169,6 +169,19 @@ class TtsNotifier extends Notifier<TtsState> {
 
   final Aec3SpeakerChannel _aec3;
   final bool _isAndroid;
+
+  /// A reply read while it is still arriving (t90), or null.
+  _ReadStream? _stream;
+  bool _keepStreamOnStop = false;
+
+  /// Piper/Kitten: the player played everything it had; it goes on when
+  /// the next streamed part is in the playlist.
+  bool _chunkWaiting = false;
+
+  /// Phone voice: where the part being spoken starts in the reading so far,
+  /// and the part itself (both 0 / '' for a normal reading).
+  int _systemSegmentBase = 0;
+  String _systemSegment = '';
   StreamSubscription<Aec3SpeakerEvent>? _aec3Events;
   List<String> _aec3Pieces = const [];
   int _aec3Generation = -1;
@@ -260,8 +273,18 @@ class TtsNotifier extends Notifier<TtsState> {
       if (playerState.processingState != ProcessingState.completed) return;
       if (_isStopping || state.isInitializing) return;
       if (_currentSessionId != _playbackSessionId) return;
-      if (_nextPlaylistIndexToAdd < _chunks.length) return;
-      if (_lastEnqueuedChunk < _chunks.length - 1) return;
+      final stream = _stream;
+      final streaming = stream != null && stream.chunked;
+      if (_nextPlaylistIndexToAdd < _chunks.length ||
+          _lastEnqueuedChunk < _chunks.length - 1 ||
+          (streaming && stream.open)) {
+        // Streaming: caught up with the reply; go on with its next part.
+        if (streaming) {
+          _chunkWaiting = true;
+          _enqueueNextChunks();
+        }
+        return;
+      }
       _onPlaybackFinished();
     });
 
@@ -553,6 +576,7 @@ class TtsNotifier extends Notifier<TtsState> {
     if (_isStopping) return;
     _aec3Generation = -1;
     if (event.done) {
+      if (_systemStreamNext(generation)) return;
       _finishSystemReading();
       return;
     }
@@ -565,6 +589,153 @@ class TtsNotifier extends Notifier<TtsState> {
       return;
     }
     unawaited(_flutterTts?.speak(rest));
+  }
+
+  /// Starts reading reply [messageId] while it is still arriving (t90):
+  /// [appendStream] adds its parts as they become readable, [endStream] says
+  /// the reply is complete. The reading stays on (isSpeaking) until the last
+  /// part is spoken, so dictation and the wake word wait for all of it.
+  void beginStream({required String messageId, String? conversationId}) {
+    _stream = _ReadStream(messageId, conversationId);
+  }
+
+  /// [text] (already prepared for speech) is read after what came before.
+  void appendStream(String messageId, String text) {
+    final s = _stream;
+    if (s == null || s.messageId != messageId || !s.open) return;
+    if (text.trim().isEmpty) return;
+    if (!s.started) {
+      s.started = true;
+      s.chunked = ref.read(settingsProvider).ttsEngine != EngineId.system;
+      unawaited(
+        speak(
+          text,
+          messageId: messageId,
+          conversationId: s.conversationId,
+          streamed: true,
+        ),
+      );
+      return;
+    }
+    if (s.chunked) {
+      // Until the first part's reading is set up, parts wait.
+      if (s.ready) {
+        _appendChunks(text);
+      } else {
+        s.queue.add(text);
+      }
+      return;
+    }
+    s.queue.add(text);
+    if (s.idle) _systemStreamNext(s.generation);
+  }
+
+  /// The reply is complete: the reading ends after its last part.
+  void endStream(String messageId) {
+    final s = _stream;
+    if (s == null || s.messageId != messageId) return;
+    s.open = false;
+    if (!s.started) {
+      _stream = null;
+      return;
+    }
+    if (s.chunked) {
+      if (_chunkWaiting &&
+          _nextPlaylistIndexToAdd >= _chunks.length &&
+          _lastEnqueuedChunk >= _chunks.length - 1) {
+        _onPlaybackFinished();
+      }
+      return;
+    }
+    if (s.idle && s.queue.isEmpty) {
+      _stream = null;
+      _finishSystemReading();
+    }
+  }
+
+  /// Whether reply [messageId] is being read as a stream.
+  bool isStreaming(String messageId) => _stream?.messageId == messageId;
+
+  /// The reply went on in a new message (a tool round): its text joins the
+  /// same reading, and the highlight moves to [to].
+  void retargetStream(String from, String to) {
+    final s = _stream;
+    if (s == null || s.messageId != from || !s.open) return;
+    s.messageId = to;
+    if (state.playingMessageId == from) {
+      state = state.copyWith(playingMessageId: to);
+    }
+  }
+
+  /// New parts join the last chunk while it isn't being made yet (up to a
+  /// chunk's size), so short sentences are made together, not one by one.
+  void _appendChunks(String text) {
+    for (final piece in _splitText(text)) {
+      final last = _chunks.length - 1;
+      if (last > _lastEnqueuedChunk &&
+          last > _currentChunkIndex &&
+          _chunks[last].length + 1 + piece.length <= 250) {
+        _chunks[last] = '${_chunks[last]} $piece';
+      } else {
+        _chunks.add(piece);
+      }
+    }
+    final before = state.playingContent ?? '';
+    state = state.copyWith(
+      chunks: List.of(_chunks),
+      playingContent: before.isEmpty ? text : '$before $text',
+      duration: _estimatedTotalDuration(),
+    );
+    _enqueueNextChunks();
+  }
+
+  /// Phone voice, streaming: speak the next part, or wait for one while the
+  /// reply is still arriving. False when the reading is over.
+  bool _systemStreamNext(int generation) {
+    final s = _stream;
+    if (s == null || s.chunked || _isStopping) return false;
+    if (generation != s.generation) return false;
+    if (s.queue.isEmpty) {
+      if (s.open) {
+        s.idle = true;
+        return true;
+      }
+      _stream = null;
+      return false;
+    }
+    s.idle = false;
+    // Parts that piled up are spoken as one utterance (no gaps between).
+    final part = s.queue.join(' ');
+    s.queue.clear();
+    unawaited(_speakSystemPart(part, s));
+    return true;
+  }
+
+  Future<void> _speakSystemPart(String part, _ReadStream s) async {
+    final generation = s.generation;
+    final before = _systemFullText ?? '';
+    _systemSegmentBase = before.isEmpty ? 0 : before.length + 1;
+    _systemSegment = part;
+    _systemFullText = before.isEmpty ? part : '$before $part';
+    state = state.copyWith(
+      playingContent: _systemFullText,
+      chunks: [_systemFullText!],
+      duration: _systemEstimatedDuration(),
+    );
+    try {
+      await _systemTtsConfiguration.applySpeechLanguage(
+        _flutterTts!,
+        text: part,
+        zhVoiceJson: ref.read(settingsProvider).ttsSystemVoiceZh,
+      );
+      if (_isStopping || generation != _systemSpeakGeneration) return;
+      if (s.aec3 && await _speakAec3(part, generation)) return;
+      await _flutterTts!.speak(part);
+    } catch (e) {
+      Log.warning('Reading a part of a streamed reply failed: $e');
+      if (_isStopping || generation != _systemSpeakGeneration) return;
+      if (!_systemStreamNext(generation)) _finishSystemReading();
+    }
   }
 
   void _finishSystemReading() {
@@ -582,6 +753,8 @@ class TtsNotifier extends Notifier<TtsState> {
   }
 
   void _resetSystemSeekState() {
+    _systemSegmentBase = 0;
+    _systemSegment = '';
     _systemFullText = null;
     _systemSkippedOffset = Duration.zero;
     _systemSpeakStart = null;
@@ -619,6 +792,8 @@ class TtsNotifier extends Notifier<TtsState> {
   void _onPlaybackFinished() {
     if (_isStopping) return;
     if (_currentSessionId != _playbackSessionId) return;
+    _stream = null;
+    _chunkWaiting = false;
     _saveMessageAudioCache();
     _cleanupSessionFiles(_currentSessionId, _chunks.length);
     _resetProgress();
@@ -801,11 +976,16 @@ class TtsNotifier extends Notifier<TtsState> {
     bool isPreview = false,
     String? messageId,
     String? conversationId,
+    bool streamed = false,
   }) async {
     if (text.trim().isEmpty) return;
+    // A streamed reply's first part (beginStream/appendStream): its text is
+    // already prepared, and the stream must outlive the stop below.
+    final stream = streamed ? _stream : null;
+    if (streamed && stream == null) return;
 
     final settings = ref.read(settingsProvider);
-    if (settings.ttsProcessMarkdown) {
+    if (settings.ttsProcessMarkdown && !streamed) {
       text = TtsTextProcessor.process(text, stripMarkdown: true);
       if (text.trim().isEmpty) return;
     }
@@ -844,14 +1024,29 @@ class TtsNotifier extends Notifier<TtsState> {
     if (pendingStop != null) await pendingStop;
     if (_isPlayerDisposed || requestId != _speakRequestId) return;
     if (state.isSpeaking) {
-      await _stopPlayback();
+      // Ending the previous reading must not end this stream.
+      _keepStreamOnStop = streamed;
+      try {
+        await _stopPlayback();
+      } finally {
+        _keepStreamOnStop = false;
+      }
       await Future.delayed(const Duration(milliseconds: 100));
       if (_isPlayerDisposed || _isStopping || requestId != _speakRequestId) {
+        if (stream != null && _stream == stream) _stream = null;
         return;
       }
     }
+    if (requestId != _speakRequestId || (streamed && _stream != stream)) {
+      return; // stopped meanwhile
+    }
+    if (streamed) {
+      stream!.chunked = resolvedEngine != EngineId.system;
+    } else {
+      _stream = null; // a reading asked for by hand replaces a stream
+    }
 
-    if (await tryPlayCached()) return;
+    if (!streamed && await tryPlayCached()) return;
 
     if (resolvedEngine == EngineId.system) {
       final useAec3 =
@@ -867,7 +1062,12 @@ class TtsNotifier extends Notifier<TtsState> {
       _flutterTts ??= sharedFlutterTts;
       _resetSystemSeekState();
       final speakGeneration = ++_systemSpeakGeneration;
+      if (stream != null) {
+        stream.generation = speakGeneration;
+        stream.aec3 = useAec3;
+      }
       _systemFullText = text;
+      _systemSegment = text;
       _systemSkippedOffset = Duration.zero;
       _systemSpeakStart = null;
       _systemHasNativeProgress = false;
@@ -879,7 +1079,7 @@ class TtsNotifier extends Notifier<TtsState> {
         error: null,
         activeEngine: EngineId.system,
         playingContent: text,
-        playingMessageId: isPreview ? null : messageId,
+        playingMessageId: isPreview ? null : (stream?.messageId ?? messageId),
         playingConversationId: isPreview ? null : conversationId,
         isPreview: isPreview,
         canSeek: false,
@@ -912,21 +1112,28 @@ class TtsNotifier extends Notifier<TtsState> {
           if (text.isEmpty) return;
 
           _systemHasNativeProgress = true;
-          final safeStart = start.clamp(0, text.length - 1);
+          // Streaming: the offset is into the part being spoken.
+          final part = _systemSegment.isEmpty ? text : _systemSegment;
+          final full = _systemFullText ?? text;
+          final offset =
+              _systemSegmentBase + start.clamp(0, part.length - 1).toInt();
           final duration = _systemEstimatedDuration();
           final position = Duration(
-            microseconds: (duration.inMicroseconds * (safeStart / text.length))
-                .round(),
+            microseconds:
+                (duration.inMicroseconds *
+                        (offset / full.length.clamp(1, 1 << 30)))
+                    .round(),
           );
           state = state.copyWith(
             position: position,
             duration: duration,
-            spokenCharOffset: safeStart,
+            spokenCharOffset: offset,
             playingContent: state.playingContent,
           );
         });
         _flutterTts!.setCompletionHandler(() {
           if (_isStopping || speakGeneration != _systemSpeakGeneration) return;
+          if (_systemStreamNext(speakGeneration)) return;
           _finishSystemReading();
         });
         _flutterTts!.setErrorHandler((msg) {
@@ -979,6 +1186,16 @@ class TtsNotifier extends Notifier<TtsState> {
     _chunks = _splitText(text);
     _currentChunkIndex = 0;
     state = state.copyWith(chunks: _chunks, currentChunkIndex: 0);
+    if (stream != null) {
+      // Parts that arrived while this was being set up.
+      stream.ready = true;
+      for (final part in stream.queue) {
+        _chunks.addAll(_splitText(part));
+        text = '$text $part';
+      }
+      stream.queue.clear();
+      state = state.copyWith(chunks: List.of(_chunks));
+    }
     _currentVoice = resolvedVoiceId;
     _synthesizedChunks.clear();
     _lastEnqueuedChunk = -1;
@@ -995,7 +1212,7 @@ class TtsNotifier extends Notifier<TtsState> {
       error: null,
       activeEngine: engineId,
       playingContent: text,
-      playingMessageId: isPreview ? null : messageId,
+      playingMessageId: isPreview ? null : (stream?.messageId ?? messageId),
       playingConversationId: isPreview ? null : conversationId,
       isPreview: isPreview,
       spokenCharOffset: -1,
@@ -1092,7 +1309,16 @@ class TtsNotifier extends Notifier<TtsState> {
 
       _nextPlaylistIndexToAdd++;
 
-      if (_nextPlaylistIndexToAdd >= _chunks.length) {
+      if (_chunkWaiting && indexBeingAdded > 0) {
+        // The player had played everything: on to the new part.
+        _chunkWaiting = false;
+        await _player.seek(Duration.zero, index: indexBeingAdded);
+        if (!_isActivePlayback(sessionId)) return;
+        if (!state.isPaused) unawaited(_playAudio(sessionId));
+      }
+
+      final streamOpen = _stream?.open ?? false;
+      if (_nextPlaylistIndexToAdd >= _chunks.length && !streamOpen) {
         state = state.copyWith(isInitializing: false, canSeek: true);
         _saveMessageAudioCache();
       } else {
@@ -1305,6 +1531,8 @@ class TtsNotifier extends Notifier<TtsState> {
 
   Future<void> _stop(String? error) async {
     _isStopping = true;
+    if (!_keepStreamOnStop) _stream = null;
+    _chunkWaiting = false;
     _systemSpeakGeneration++;
     final sessionId = _currentSessionId++;
     if (_isPlayerDisposed) return;
@@ -1526,4 +1754,35 @@ class _MessageAudioCache {
   final List<String> chunks;
   final Map<int, Uint8List> synthesizedChunks;
   final Map<int, Duration> chunkDurations;
+}
+
+/// A reply read while it is still arriving (t90).
+class _ReadStream {
+  _ReadStream(this.messageId, this.conversationId);
+
+  /// The message being read; a tool round's next message takes over.
+  String messageId;
+  final String? conversationId;
+
+  /// More parts may come.
+  bool open = true;
+
+  /// The first part is being read.
+  bool started = false;
+
+  /// Piper/Kitten (parts join the playlist) rather than the phone voice
+  /// (parts are spoken one after another).
+  bool chunked = false;
+
+  /// Phone voice: through AEC3 (talk-over).
+  bool aec3 = false;
+
+  /// Piper/Kitten: the first part's reading is set up; later parts join it.
+  bool ready = false;
+
+  /// Phone voice: the reading's generation, the parts not yet spoken, and
+  /// whether it's waiting for the next part.
+  int generation = -1;
+  final queue = <String>[];
+  bool idle = false;
 }

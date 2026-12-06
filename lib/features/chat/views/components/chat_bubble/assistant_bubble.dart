@@ -11,7 +11,6 @@ import 'package:localmind/features/chat/views/components/message_action_bar.dart
 import 'package:localmind/features/chat/views/components/message_actions_sheet.dart';
 import 'package:localmind/features/chat/views/components/tts_reading_markdown.dart';
 import 'package:localmind/features/chat/views/components/message_variant_navigator.dart';
-import 'markdown/themed_gpt_markdown.dart';
 import 'package:localmind/features/chat/providers/generation_session.dart';
 import 'package:localmind/features/chat/utils/tool_turns.dart';
 import 'package:localmind/features/settings/data/models/app_settings.dart';
@@ -113,6 +112,7 @@ class AssistantBubble extends StatelessWidget {
               KeyedSubtree(
                 key: answerKey,
                 child: _StreamingContent(
+                  messageId: message.id,
                   content: message.content,
                   isDark: isDark,
                 ),
@@ -255,8 +255,13 @@ class AssistantBubble extends StatelessWidget {
 }
 
 class _StreamingContent extends StatefulWidget {
-  const _StreamingContent({required this.content, required this.isDark});
+  const _StreamingContent({
+    required this.messageId,
+    required this.content,
+    required this.isDark,
+  });
 
+  final String messageId;
   final String content;
   final bool isDark;
 
@@ -306,10 +311,11 @@ class _StreamingContentState extends State<_StreamingContent> {
 
   @override
   Widget build(BuildContext context) {
-    return MarkdownBodyContent(
+    return TtsReadingMarkdown(
+      messageId: widget.messageId,
       content: _visibleContent,
       isDark: widget.isDark,
-      selectable: false,
+      streaming: true,
     );
   }
 }

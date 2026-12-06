@@ -93,6 +93,7 @@ class _RecordingTts extends TtsNotifier {
     bool isPreview = false,
     String? messageId,
     String? conversationId,
+    bool streamed = false,
   }) async => spoken.add((text, voiceId, isPreview));
 }
 

@@ -1,6 +1,7 @@
 // Tests for the READ ALOUD setting (t87 D): a finished reply is read once,
 // sending a message or opening another chat ends the reading, and voice
-// mode keeps its own control of the reading.
+// mode keeps its own control of the reading. t90: the reply is read while
+// it streams, sentence by sentence, and not again when it completes.
 
 import 'dart:async';
 
@@ -106,7 +107,180 @@ void main() {
   test('a finished reply is read aloud once', () async {
     autoSpeakOn = true;
     await replyInA('The answer is 42.');
-    expect(tts.spoken, ['The answer is 42.']);
+    expect(tts.read, ['The answer is 42.']);
+    expect(tts.spoken, isEmpty, reason: 'read while streaming, not again');
+    expect(tts.events.last, 'end');
+  });
+
+  /// Past the chat's 80 ms UI update, which carries the streamed text.
+  Future<void> tick() async {
+    await Future<void>.delayed(const Duration(milliseconds: 120));
+    await pump();
+  }
+
+  Future<void> startInA() async {
+    await notifier.loadConversation(_conversationA);
+    await notifier.sendMessage('Hi');
+    await pump();
+  }
+
+  test('sentences are read as they stream in, in order; the last partial '
+      'is read when the reply ends', () async {
+    autoSpeakOn = true;
+    await startInA();
+    chatService.emit('Hello there. How');
+    await tick();
+    expect(tts.read, ['Hello there.']);
+    expect(tts.events.first, 'begin');
+    chatService.emit(' are you? I am');
+    await tick();
+    expect(tts.read, ['Hello there.', 'How are you?']);
+    chatService.emit(' fine');
+    await tick();
+    expect(tts.read, hasLength(2));
+    await chatService.finish();
+    await pump();
+    expect(tts.read, ['Hello there.', 'How are you?', 'I am fine.']);
+    expect(tts.spoken, isEmpty);
+    expect(tts.events.last, 'end');
+  });
+
+  test('code in a streaming reply is not read', () async {
+    autoSpeakOn = true;
+    await startInA();
+    chatService.emit('Run this:\n```dart\nprint(1);\n');
+    await tick();
+    expect(tts.read, ['Run this:']);
+    chatService.emit('print(2);\n```\nThat prints. Done');
+    await tick();
+    await chatService.finish();
+    await pump();
+    expect(tts.read.join(' '), isNot(contains('print(')));
+    expect(tts.read.join(' '), contains('code omitted'));
+    expect(tts.read.last, 'Done.');
+  });
+
+  test('stopping the reading drops the rest of the reply', () async {
+    autoSpeakOn = true;
+    await startInA();
+    chatService.emit('One. Two');
+    await tick();
+    await container.read(ttsProvider.notifier).stop();
+    chatService.emit(' more. Three.');
+    await tick();
+    await chatService.finish();
+    await pump();
+    expect(tts.read, ['One.']);
+    expect(tts.spoken, isEmpty, reason: 'not read again at completion');
+  });
+
+  test('a stopped generation reads what it has, then stops', () async {
+    autoSpeakOn = true;
+    await startInA();
+    chatService.emit('One. Two');
+    await tick();
+    await notifier.cancelStream();
+    await pump();
+    expect(tts.read, ['One.', 'Two.']);
+    expect(tts.events.last, 'end');
+    expect(tts.spoken, isEmpty);
+  });
+
+  Message assistant(
+    String id,
+    String content, {
+    String? parent,
+    MessageStatus status = MessageStatus.streaming,
+  }) => Message(
+    id: id,
+    conversationId: _conversationA.id,
+    role: MessageRole.assistant,
+    content: content,
+    createdAt: DateTime.utc(2026, 11, 30),
+    status: status,
+    parentMessageId: parent,
+  );
+
+  /// A reply in two tool rounds: round A, then its continuation B.
+  Future<void> toolRounds({bool stopAfterA = false}) async {
+    await notifier.loadConversation(_conversationA);
+    final a0 = assistant('a', '');
+    notifier.setState(
+      container
+          .read(chatProvider)
+          .copyWith(allMessages: [a0], streamingMessage: a0),
+    );
+    notifier.setState(
+      container
+          .read(chatProvider)
+          .copyWith(streamingMessage: assistant('a', 'Let me look. ')),
+    );
+    if (stopAfterA) await container.read(ttsProvider.notifier).stop();
+    final aDone = assistant(
+      'a',
+      'Let me look.',
+      status: MessageStatus.complete,
+    );
+    final b0 = assistant('b', '', parent: 'a');
+    notifier.setState(
+      container
+          .read(chatProvider)
+          .copyWith(allMessages: [aDone, b0], streamingMessage: b0),
+    );
+    notifier.setState(
+      container
+          .read(chatProvider)
+          .copyWith(
+            streamingMessage: assistant('b', 'Found it. Bye', parent: 'a'),
+          ),
+    );
+    final bDone = assistant(
+      'b',
+      'Found it. Bye',
+      parent: 'a',
+      status: MessageStatus.complete,
+    );
+    notifier.setState(
+      container
+          .read(chatProvider)
+          .copyWith(allMessages: [aDone, bDone], clearStreaming: true),
+    );
+  }
+
+  test('a tool round goes on in the same reading', () async {
+    autoSpeakOn = true;
+    await toolRounds();
+    expect(tts.read, ['Let me look.', 'Found it.', 'Bye.']);
+    expect(tts.events, [
+      'begin',
+      'append',
+      'retarget',
+      'append',
+      'append',
+      'end',
+    ]);
+  });
+
+  test('a reading stopped in one tool round stays stopped', () async {
+    autoSpeakOn = true;
+    await toolRounds(stopAfterA: true);
+    expect(tts.read, ['Let me look.']);
+    expect(tts.events.where((e) => e == 'begin'), hasLength(1));
+  });
+
+  test('a long reply is cut at the read-aloud limit, once', () async {
+    autoSpeakOn = true;
+    await startInA();
+    final sentence = '${'word ' * 30}end. ';
+    for (var i = 0; i < 40; i++) {
+      chatService.emit(sentence);
+    }
+    await tick();
+    await chatService.finish();
+    await pump();
+    final all = tts.read.join(' ');
+    expect(all.length, lessThanOrEqualTo(4100));
+    expect(RegExp('left out').allMatches(all), hasLength(1));
   });
 
   test('nothing is read when the setting is off', () async {
@@ -165,6 +339,12 @@ class _RecordingTts extends TtsNotifier {
   final spoken = <String>[];
   int stops = 0;
 
+  /// Streamed reading: begin/append/end calls, the text appended, and the
+  /// message being read.
+  final events = <String>[];
+  final read = <String>[];
+  String? _streamId;
+
   @override
   TtsState build() => const TtsState();
 
@@ -176,14 +356,46 @@ class _RecordingTts extends TtsNotifier {
     bool isPreview = false,
     String? messageId,
     String? conversationId,
+    bool streamed = false,
   }) async {
     spoken.add(text);
     state = state.copyWith(isSpeaking: true);
   }
 
   @override
+  void beginStream({required String messageId, String? conversationId}) {
+    events.add('begin');
+    _streamId = messageId;
+  }
+
+  @override
+  void appendStream(String messageId, String text) {
+    if (messageId != _streamId) return;
+    events.add('append');
+    read.add(text);
+    state = state.copyWith(isSpeaking: true);
+  }
+
+  @override
+  void endStream(String messageId) {
+    if (messageId != _streamId) return;
+    events.add('end');
+  }
+
+  @override
+  bool isStreaming(String messageId) => _streamId == messageId;
+
+  @override
+  void retargetStream(String from, String to) {
+    if (from != _streamId) return;
+    events.add('retarget');
+    _streamId = to;
+  }
+
+  @override
   Future<void> stop() async {
     stops++;
+    _streamId = null;
     state = state.copyWith(isSpeaking: false);
   }
 }
@@ -225,7 +437,10 @@ class _ControllableChatService implements ChatService {
 
 class _TestChatNotifier extends ChatNotifier {
   @override
-  ChatState build() => const ChatState();
+  ChatState build() {
+    followRepliesForReading();
+    return const ChatState();
+  }
 
   @override
   Future<List<Message>> loadConversationMessages(String conversationId) async =>
@@ -233,6 +448,8 @@ class _TestChatNotifier extends ChatNotifier {
 
   @override
   Future<void> persistMessage(Message message) async {}
+
+  void setState(ChatState value) => state = value;
 }
 
 class _TestSettingsNotifier extends SettingsNotifier {

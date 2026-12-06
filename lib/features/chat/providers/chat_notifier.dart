@@ -59,6 +59,8 @@ import 'turn_instruction_provider.dart';
 import 'web_search_next_provider.dart';
 import '../utils/message_variants.dart';
 import '../../tts/providers/tts_providers.dart';
+import '../../tts/utils/stream_reading.dart';
+import '../../tts/utils/tts_text_processor.dart';
 import '../../stt/providers/stt_providers.dart' as stt;
 import '../../voice_mode/providers/voice_mode_provider.dart';
 
@@ -185,6 +187,120 @@ class ChatNotifier extends Notifier<ChatState> {
   }
 
   bool get _isInMemoryChat => state.isTemporary;
+
+  /// The reply being read aloud while it streams (t90), and the replies the
+  /// streamed reading already handled (not read again when they complete).
+  _StreamRead? _streamRead;
+  final Set<String> _streamReadDone = {};
+
+  /// A reading the user stopped, and the next tool round of that reply,
+  /// which then isn't read either.
+  String? _streamReadStopped;
+  String? _streamReadSkip;
+
+  /// 'Read new replies aloud' for this streaming [live] message: the
+  /// setting is on, voice mode isn't reading, and it's the open chat.
+  bool _wantStreamRead(Message live) =>
+      live.role == MessageRole.assistant &&
+      ref.read(settingsProvider).autoSpeakEnabled &&
+      !ref.read(activeChatTargetProvider).isImageGeneration &&
+      !_voiceModeActiveNow() &&
+      _activeConversationId == live.conversationId;
+
+  static Message? _messageIn(ChatState s, String id) {
+    for (final m in s.allMessages) {
+      if (m.id == id) return m;
+    }
+    return null;
+  }
+
+  /// Reads 'Read new replies aloud' replies while they stream; [build]
+  /// calls it (and test notifiers that replace [build]).
+  @protected
+  void followRepliesForReading() => listenSelf(_followReplyForReading);
+
+  /// Follows the streaming reply: each finished sentence goes to the TTS
+  /// queue as soon as it arrives; the rest is read when the reply ends.
+  void _followReplyForReading(ChatState? prev, ChatState next) {
+    final live = next.streamingMessage;
+    final r = _streamRead;
+    if (r != null && (live == null || live.id != r.messageId)) {
+      final last =
+          _messageIn(next, r.messageId) ??
+          (prev?.streamingMessage?.id == r.messageId
+              ? prev!.streamingMessage
+              : null);
+      final tts = ref.read(ttsProvider.notifier);
+      if (live != null &&
+          live.parentMessageId == r.messageId &&
+          live.conversationId == r.conversationId &&
+          tts.isStreaming(r.messageId)) {
+        // A tool round: the answer goes on in a new message, same reading.
+        if (last != null) _readStreamed(r, r.cutter.flush(last.content));
+        _streamReadDone.add(r.messageId);
+        tts.retargetStream(r.messageId, live.id);
+        r.messageId = live.id;
+        r.cutter = StreamReadingCutter();
+      } else {
+        final status = last?.status;
+        if (last != null &&
+            (status == MessageStatus.complete ||
+                status == MessageStatus.cancelled)) {
+          _readStreamed(r, r.cutter.flush(last.content));
+        }
+        _streamReadStopped = tts.isStreaming(r.messageId) ? null : r.messageId;
+        tts.endStream(r.messageId);
+        _streamReadDone.add(r.messageId);
+        _streamRead = null;
+      }
+    }
+    if (live == null) return;
+    var reader = _streamRead;
+    if (reader == null) {
+      if (live.id == _streamReadSkip) return;
+      if (_streamReadStopped != null &&
+          live.parentMessageId == _streamReadStopped) {
+        _streamReadSkip = live.id;
+        _streamReadDone.add(live.id);
+        return;
+      }
+      if (!_wantStreamRead(live)) return;
+      // Text already there (a continued reply) isn't read again; a reply
+      // that was already streaming (a reopened chat) is read when it ends.
+      final before = _messageIn(next, live.id)?.content ?? '';
+      if (live.content.length > before.length) return;
+      reader = _streamRead = _StreamRead(
+        live.id,
+        live.conversationId,
+        StreamReadingCutter(start: live.content.length),
+      );
+      _streamReadDone.remove(live.id);
+      ref
+          .read(ttsProvider.notifier)
+          .beginStream(messageId: live.id, conversationId: live.conversationId);
+    }
+    final text = reader.cutter.take(live.content);
+    if (text != null) _readStreamed(reader, text);
+  }
+
+  /// Prepares [raw] like a whole reply (code and tables left out) and adds
+  /// it to the reading, up to [TtsTextProcessor.maxChars] in all.
+  void _readStreamed(_StreamRead r, String raw) {
+    if (r.capped || raw.trim().isEmpty) return;
+    var text = ref.read(settingsProvider).ttsProcessMarkdown
+        ? TtsTextProcessor.process(raw, stripMarkdown: true)
+        : raw.trim();
+    if (text.isEmpty) return;
+    final room = TtsTextProcessor.maxChars - r.spoken;
+    if (text.length > room) {
+      text = room > 40
+          ? TtsTextProcessor.capForSpeech(text, max: room)
+          : 'The rest is left out.';
+      r.capped = true;
+    }
+    r.spoken += text.length + 1;
+    ref.read(ttsProvider.notifier).appendStream(r.messageId, text);
+  }
 
   /// Reply generating for the open chat, if any.
   GenerationSession? get _activeSession {
@@ -589,6 +705,7 @@ class ChatNotifier extends Notifier<ChatState> {
       _attemptedResume = true;
       Future.microtask(_tryResumeLastChat);
     }
+    followRepliesForReading();
     return const ChatState();
   }
 
@@ -1643,6 +1760,7 @@ class ChatNotifier extends Notifier<ChatState> {
                     // chat (#94).
                     if (autoSpeak &&
                         !voiceActive &&
+                        !_streamReadDone.remove(finalMessage.id) &&
                         _activeConversationId == finalMessage.conversationId &&
                         finalMessage.content.trim().isNotEmpty) {
                       ref
@@ -3326,6 +3444,7 @@ class ChatNotifier extends Notifier<ChatState> {
                 // Don't read a background reply aloud over another chat.
                 if (autoSpeak &&
                     !voiceActive &&
+                    !_streamReadDone.remove(finalMessage.id) &&
                     _activeConversationId == finalMessage.conversationId &&
                     finalMessage.content.trim().isNotEmpty) {
                   ref
@@ -3812,3 +3931,16 @@ final hasActiveChatSessionProvider = Provider<bool>((ref) {
   final activeConv = ref.watch(conv.activeConversationProvider);
   return chat.messages.isNotEmpty || chat.isStreaming || activeConv != null;
 });
+
+/// A reply read aloud while it streams (t90).
+class _StreamRead {
+  _StreamRead(this.messageId, this.conversationId, this.cutter);
+
+  String messageId;
+  final String conversationId;
+  StreamReadingCutter cutter;
+
+  /// Characters added to the reading so far, and whether the cap was hit.
+  int spoken = 0;
+  bool capped = false;
+}
