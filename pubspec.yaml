@@ -150,6 +150,7 @@ flutter:
     - assets/images/
     - assets/sounds/
     - assets/models/
+    - assets/models/kws/
     - assets/models/vad/
 
   shaders:
