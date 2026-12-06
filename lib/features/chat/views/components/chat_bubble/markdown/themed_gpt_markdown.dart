@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:gpt_markdown/custom_widgets/markdown_config.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
 import 'package:localmind/core/theme/colors.dart';
 import 'package:localmind/features/chat/data/tools/inline_tool_calls.dart';
@@ -12,6 +13,8 @@ import 'package:url_launcher/url_launcher.dart';
 import 'markdown_code_block.dart';
 import 'markdown_table.dart';
 import 'web_image.dart';
+import 'package:localmind/features/tts/utils/tts_reading.dart'
+    show readingMarkStart, readingMarkEnd;
 
 class ThemedGptMarkdown extends StatelessWidget {
   const ThemedGptMarkdown({
@@ -21,7 +24,7 @@ class ThemedGptMarkdown extends StatelessWidget {
     required this.style,
     this.convertHtml = true,
     this.onAccent = false,
-    this.readingHighlight,
+    this.readingMark,
   });
 
   final String content;
@@ -32,10 +35,10 @@ class ThemedGptMarkdown extends StatelessWidget {
   /// and hide `<tool_call>` markup a model printed instead of calling a tool.
   final bool convertHtml;
 
-  /// While a reply is read aloud, `==…==` wraps the sentence being spoken;
-  /// this draws it as a highlight instead of the inline-code chip (t87 E).
-  final Widget? Function(BuildContext context, String text, TextStyle style)?
-  readingHighlight;
+  /// While a reply is read aloud, the sentence being spoken arrives wrapped
+  /// in [readingMarkStart]/[readingMarkEnd]; this draws it with a background
+  /// (its own markdown kept) and an anchor to scroll to (t87 E).
+  final ReadingMark? readingMark;
 
   /// Drawn on a solid coloured fill (the user's bubble): links white and
   /// underlined, inline code on a dark chip, quote bars light, and code
@@ -124,16 +127,18 @@ class ThemedGptMarkdown extends StatelessWidget {
           isDark: dark,
           closed: closed,
         ),
-        highlightBuilder: readingHighlight != null
-            ? (context, text, style) =>
-                  readingHighlight!(context, text, style) ??
-                  const SizedBox.shrink()
-            : (context, text, style) => MarkdownInlineCode(
-                text: text,
-                style: style,
-                isDark: dark,
-                onAccent: onAccent,
-              ),
+        highlightBuilder: (context, text, style) => MarkdownInlineCode(
+          text: text,
+          style: style,
+          isDark: dark,
+          onAccent: onAccent,
+        ),
+        inlineComponents: readingMark == null
+            ? null
+            : [
+                ReadingMarkMd(readingMark!),
+                ...MarkdownComponent.inlineComponents,
+              ],
         tableBuilder: (context, rows, textStyle, config) => MarkdownTable(
           rows: rows,
           style: textStyle,
@@ -288,22 +293,21 @@ class MarkdownContent extends StatelessWidget {
     super.key,
     required this.content,
     required this.isDark,
-    this.readingHighlight,
+    this.readingMark,
   });
 
   final String content;
   final bool isDark;
 
-  /// See [ThemedGptMarkdown.readingHighlight].
-  final Widget? Function(BuildContext context, String text, TextStyle style)?
-  readingHighlight;
+  /// See [ThemedGptMarkdown.readingMark].
+  final ReadingMark? readingMark;
 
   @override
   Widget build(BuildContext context) {
     return MarkdownBodyContent(
       content: content,
       isDark: isDark,
-      readingHighlight: readingHighlight,
+      readingMark: readingMark,
     );
   }
 }
@@ -319,23 +323,22 @@ class MarkdownBodyContent extends StatelessWidget {
     required this.content,
     required this.isDark,
     this.selectable = true,
-    this.readingHighlight,
+    this.readingMark,
   });
 
   final String content;
   final bool isDark;
   final bool selectable;
 
-  /// See [ThemedGptMarkdown.readingHighlight].
-  final Widget? Function(BuildContext context, String text, TextStyle style)?
-  readingHighlight;
+  /// See [ThemedGptMarkdown.readingMark].
+  final ReadingMark? readingMark;
 
   @override
   Widget build(BuildContext context) {
     final markdown = ThemedGptMarkdown(
       content: content,
       isDark: isDark,
-      readingHighlight: readingHighlight,
+      readingMark: readingMark,
       style: TextStyle(
         color: isDark ? Colors.white : Colors.black,
         fontSize: 15,
@@ -400,6 +403,65 @@ class MarkdownInlineCode extends StatelessWidget {
           fontWeight: FontWeight.w400,
         ),
       ),
+    );
+  }
+}
+
+/// How the sentence being read aloud is drawn.
+class ReadingMark {
+  const ReadingMark({required this.color, required this.anchorKey});
+
+  /// Its background.
+  final Color color;
+
+  /// On a zero-width box at its start, to scroll it into view.
+  final Key anchorKey;
+}
+
+/// Draws [readingMarkStart]…[readingMarkEnd] as ordinary text with a
+/// background: bold, links and inline code inside keep their own look, and
+/// it wraps with the paragraph (t87 E review: the backtick version turned the
+/// sentence into an inline-code box and real inline code into highlights).
+class ReadingMarkMd extends InlineMd {
+  ReadingMarkMd(this.mark);
+
+  final ReadingMark mark;
+
+  @override
+  RegExp get exp =>
+      RegExp('$readingMarkStart(.+?)$readingMarkEnd', dotAll: true);
+
+  @override
+  InlineSpan span(
+    BuildContext context,
+    String text,
+    final GptMarkdownConfig config,
+  ) {
+    final inner = exp.firstMatch(text.trim())?[1] ?? '';
+    final style = (config.style ?? const TextStyle()).copyWith(
+      backgroundColor: mark.color,
+    );
+    return TextSpan(
+      style: style,
+      children: [
+        WidgetSpan(
+          alignment: PlaceholderAlignment.middle,
+          child: KeyedSubtree(
+            key: const ValueKey('tts_reading_mark'),
+            child: SizedBox(
+              key: mark.anchorKey,
+              width: 0,
+              height: (style.fontSize ?? 15) * 1.2,
+            ),
+          ),
+        ),
+        ...MarkdownComponent.generate(
+          context,
+          inner,
+          config.copyWith(style: style),
+          false,
+        ),
+      ],
     );
   }
 }

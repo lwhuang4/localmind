@@ -1,3 +1,8 @@
+/// The sentence being read aloud starts and ends with these in the markdown
+/// (Unicode private-use characters, which no reply contains).
+const readingMarkStart = '\uE000';
+const readingMarkEnd = '\uE001';
+
 /// Sentence model for the read-aloud highlight (t87 E), ported from
 /// PerfTrack phone/web/speak.js (followText / followRanges / followTick).
 ///
@@ -23,9 +28,9 @@ class ReadingPart {
   final int sourceStart;
   final int sourceEnd;
 
-  /// Whether wrapping the source slice in backticks (gpt_markdown's
-  /// highlight span, see [TtsReadingMap.decoratedContent]) can't break the
-  /// markdown (no emphasis, links, code or table characters inside).
+  /// Whether marking the source slice (see [TtsReadingMap.decoratedContent])
+  /// can't break the markdown: every inline construct in it is closed inside
+  /// it, so the marks don't cross one.
   final bool highlightable;
 }
 
@@ -46,9 +51,26 @@ class TtsReadingMap {
   static final _sentence = RegExp(r'[^.!?。！？]+[.!?。！？]*');
   static final _fence = RegExp(r'^\s*(```|~~~)');
   static final _tableRow = RegExp(r'^\s*\|.*\|\s*$');
+  static final _linkTarget = RegExp(r'\]\([^)]*\)');
 
-  /// Characters that make a `==…==` wrap unsafe inside the sentence source.
-  static final _unsafe = RegExp(r'[=`*_\[\]|<>~#\\]');
+  /// Whether every inline construct in [slice] is closed inside it (the
+  /// read-aloud marks must not cross one).
+  static bool _balanced(String slice) {
+    if (slice.contains(readingMarkStart) || slice.contains(readingMarkEnd)) {
+      return false;
+    }
+    int count(Pattern p, [String? s]) => p.allMatches(s ?? slice).length;
+    final noBold = slice.replaceAll('**', '');
+    return count('**').isEven &&
+        count('*', noBold).isEven &&
+        count('__').isEven &&
+        count('~~').isEven &&
+        count('`').isEven &&
+        count('[') == count(']') &&
+        count('(') == count(')') &&
+        count('<') == count('>') &&
+        count(r'$').isEven;
+  }
 
   /// PerfTrack's followText: letters and digits only, lower case.
   static String normalize(String text) =>
@@ -66,7 +88,8 @@ class TtsReadingMap {
     for (final block in _blocks(content)) {
       final text = content.substring(block.start, block.end);
       for (final match in _sentence.allMatches(text)) {
-        final needle = normalize(match.group(0)!);
+        // Link targets aren't spoken (the speech text drops them).
+        final needle = normalize(match.group(0)!.replaceAll(_linkTarget, ']'));
         if (needle.isEmpty) continue;
         final at = spokenNorm.indexOf(needle, after);
         if (at < 0) continue;
@@ -79,7 +102,7 @@ class TtsReadingMap {
             normEnd: after,
             sourceStart: start,
             sourceEnd: end,
-            highlightable: !_unsafe.hasMatch(content.substring(start, end)),
+            highlightable: _balanced(content.substring(start, end)),
           ),
         );
       }
@@ -124,10 +147,9 @@ class TtsReadingMap {
     return last;
   }
 
-  /// [content] with backticks around the current sentence, so the reader
-  /// draws it through [ThemedGptMarkdown.readingHighlight], or null when
-  /// the sentence can't be wrapped safely (the caller keeps the plain
-  /// render).
+  /// [content] with [readingMarkStart]/[readingMarkEnd] around the current
+  /// sentence, drawn by [ReadingMarkMd], or null when the sentence can't be
+  /// marked safely (the caller keeps the plain render).
   String? decoratedContent(ReadingPart part) {
     if (!part.highlightable) return null;
     var end = part.sourceEnd;
@@ -139,9 +161,6 @@ class TtsReadingMap {
       start++;
     }
     if (start >= end) return null;
-    // An adjacent backtick would pair with ours and mangle the parse.
-    if (start > 0 && _content[start - 1] == '`') return null;
-    if (end < _content.length && _content[end] == '`') return null;
     final slice = _content.substring(start, end);
     if (slice.isEmpty) return null;
     // Leading markdown (list markers, quote bars) stays outside the wrap.
@@ -150,7 +169,7 @@ class TtsReadingMap {
     ).matchAsPrefix(slice);
     final wrapFrom = start + (marker?.end ?? 0);
     return '${_content.substring(0, wrapFrom)}'
-        '`${_content.substring(wrapFrom, end)}`'
+        '$readingMarkStart${_content.substring(wrapFrom, end)}$readingMarkEnd'
         '${_content.substring(end)}';
   }
 

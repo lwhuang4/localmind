@@ -125,6 +125,15 @@ void main() {
     await pump();
   });
 
+  test('sending with nothing being read leaves the TTS alone', () async {
+    autoSpeakOn = false;
+    await replyInA('First reply.');
+    await notifier.sendMessage('And again?');
+    expect(tts.stops, 0);
+    await chatService.finish();
+    await pump();
+  });
+
   test('opening another chat ends the reading', () async {
     autoSpeakOn = true;
     await replyInA('First reply.');
@@ -169,11 +178,13 @@ class _RecordingTts extends TtsNotifier {
     String? conversationId,
   }) async {
     spoken.add(text);
+    state = state.copyWith(isSpeaking: true);
   }
 
   @override
   Future<void> stop() async {
     stops++;
+    state = state.copyWith(isSpeaking: false);
   }
 }
 

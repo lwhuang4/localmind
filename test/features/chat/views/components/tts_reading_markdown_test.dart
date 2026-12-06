@@ -17,18 +17,34 @@ void main() {
 
   setUp(() => tts = _FakeTts());
 
+  /// The text drawn with the reading background (null: none).
   String? highlightedText(WidgetTester tester) {
-    final marks = find.byKey(const ValueKey('tts_reading_mark_text'));
-    if (marks.evaluate().isEmpty) return null;
-    return (marks.evaluate().single.widget as Text).data;
+    final buf = StringBuffer();
+    var found = false;
+    void walk(InlineSpan span) {
+      if (span is! TextSpan) return;
+      if (span.style?.backgroundColor != null) {
+        found = true;
+        buf.write(span.toPlainText(includePlaceholders: false));
+        return;
+      }
+      for (final child in span.children ?? const <InlineSpan>[]) {
+        walk(child);
+      }
+    }
+
+    for (final rich in tester.widgetList<RichText>(find.byType(RichText))) {
+      walk(rich.text);
+    }
+    return found ? buf.toString().trim() : null;
   }
 
-  void speak({int offset = 0, List<String>? chunks}) {
+  void speak({int offset = 0, List<String>? chunks, String spoken = _reply}) {
     final chunkIndex = chunks == null ? -1 : 0;
     tts.emit(
       const TtsState(isSpeaking: true).copyWith(
         playingMessageId: 'm1',
-        playingContent: _reply,
+        playingContent: spoken,
         spokenCharOffset: chunks == null ? offset : -1,
         chunks: chunks ?? const [],
         currentChunkIndex: chunkIndex,
@@ -42,6 +58,7 @@ void main() {
     WidgetTester tester, {
     double pad = 0,
     bool withChip = false,
+    String content = _reply,
   }) async {
     harnessContainer = ProviderContainer(
       overrides: [ttsProvider.overrideWith(() => tts)],
@@ -50,11 +67,7 @@ void main() {
     final list = ListView(
       children: [
         if (pad > 0) SizedBox(height: pad),
-        const TtsReadingMarkdown(
-          messageId: 'm1',
-          content: _reply,
-          isDark: false,
-        ),
+        TtsReadingMarkdown(messageId: 'm1', content: content, isDark: false),
         const SizedBox(height: 1600),
       ],
     );
@@ -136,14 +149,14 @@ void main() {
   testWidgets('the reading follows the sentence into view', (tester) async {
     // Start far above the bubble; the first highlight must scroll to it.
     await pumpReading(tester, pad: 700, withChip: true);
-    expect(find.byKey(const ValueKey('tts_reading_mark_text')), findsNothing);
+    expect(find.byKey(const ValueKey('tts_reading_mark')), findsNothing);
 
     speak(offset: 0);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     expect(highlightedText(tester), 'The capital is Paris.');
     expect(
-      tester.getTopLeft(find.byKey(const ValueKey('tts_reading_mark_text'))).dy,
+      tester.getTopLeft(find.byKey(const ValueKey('tts_reading_mark'))).dy,
       inInclusiveRange(0, 600),
     );
   });
@@ -167,9 +180,52 @@ void main() {
     await tester.pump();
     expect(find.byKey(const ValueKey('read_aloud_follow')), findsNothing);
     expect(
-      tester.getTopLeft(find.byKey(const ValueKey('tts_reading_mark_text'))).dy,
+      tester.getTopLeft(find.byKey(const ValueKey('tts_reading_mark'))).dy,
       inInclusiveRange(0, 600),
     );
+  });
+
+  testWidgets('a sentence with markdown is highlighted and keeps its bold; '
+      'real inline code keeps its chip (t87 E review)', (tester) async {
+    const content = 'Use `git status` first. Then run **git add** now.';
+    await pumpReading(tester, content: content);
+    speak(offset: 25, spoken: 'Use git status first. Then run git add now.');
+    await tester.pump();
+    expect(highlightedText(tester), 'Then run git add now.');
+    // Bold inside the highlight stays bold.
+    var boldInside = false;
+    for (final rich in tester.widgetList<RichText>(find.byType(RichText))) {
+      rich.text.visitChildren((span) {
+        if (span is TextSpan &&
+            span.toPlainText() == 'git add' &&
+            span.style?.fontWeight == FontWeight.bold) {
+          boldInside = true;
+        }
+        return true;
+      });
+    }
+    expect(boldInside, isTrue);
+    // The inline code in the first sentence is still drawn as code, not as
+    // the reading highlight.
+    expect(find.text('git status'), findsOneWidget);
+    expect(highlightedText(tester), isNot(contains('git status')));
+  });
+
+  testWidgets('the highlight is text with a background, not a box', (
+    tester,
+  ) async {
+    await pumpReading(tester);
+    speak(offset: 22);
+    await tester.pump();
+    expect(
+      find.byType(DecoratedBox).evaluate().where((e) {
+        final box = e.widget as DecoratedBox;
+        final d = box.decoration;
+        return d is BoxDecoration && d.borderRadius == BorderRadius.circular(4);
+      }),
+      isEmpty,
+    );
+    expect(find.byKey(const ValueKey('tts_reading_mark')), findsOneWidget);
   });
 }
 

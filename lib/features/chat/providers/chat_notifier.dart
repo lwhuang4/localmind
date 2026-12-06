@@ -177,6 +177,13 @@ class ChatNotifier extends Notifier<ChatState> {
     return voice.isActive || voice.phase != VoiceModePhase.idle;
   }
 
+  /// A reading (or a paused one) to end; stopping an idle TTS would reset
+  /// its state for nothing.
+  bool _readingAloud() {
+    final tts = ref.read(ttsProvider);
+    return tts.isSpeaking || tts.isPaused;
+  }
+
   bool get _isInMemoryChat => state.isTemporary;
 
   /// Reply generating for the open chat, if any.
@@ -637,7 +644,7 @@ class ChatNotifier extends Notifier<ChatState> {
     final leavingChat =
         _activeConversationId != null &&
         _activeConversationId != conversation.id;
-    if (leavingChat && !_voiceModeActiveNow()) {
+    if (leavingChat && _readingAloud() && !_voiceModeActiveNow()) {
       unawaited(ref.read(ttsProvider.notifier).stop());
     }
     _currentConversationId = conversation.id;
@@ -1151,7 +1158,7 @@ class ChatNotifier extends Notifier<ChatState> {
 
     // Sending ends the reading in progress (PerfTrack READ ALOUD), except
     // while voice mode is managing the reading itself.
-    if (!_voiceModeActiveNow()) {
+    if (_readingAloud() && !_voiceModeActiveNow()) {
       unawaited(ref.read(ttsProvider.notifier).stop());
     }
 

@@ -24,4 +24,15 @@ void main() {
       expect(calls, [true, false]);
     },
   );
+
+  test(
+    'a platform error is logged, never thrown (callers don\'t await)',
+    () async {
+      final s = ScreenKeepAwake(
+        apply: (on) async => throw StateError('no activity'),
+      );
+      await s.acquire('chat');
+      await s.release('chat');
+    },
+  );
 }

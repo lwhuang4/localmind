@@ -33,7 +33,6 @@ class _TtsReadingMarkdownState extends ConsumerState<TtsReadingMarkdown> {
   TtsReadingMap? _map;
   String? _mapSpoken;
   int? _followedIndex;
-  int _partId = 0;
   bool _wasUserPaused = false;
 
   @override
@@ -81,22 +80,19 @@ class _TtsReadingMarkdownState extends ConsumerState<TtsReadingMarkdown> {
         !follow.userPaused &&
         (index != _followedIndex || resumed)) {
       _followedIndex = index;
-      _partId++;
       _followIntoView();
     }
 
     if (decorated == null) {
       return MarkdownContent(content: widget.content, isDark: widget.isDark);
     }
+    final accent = Theme.of(context).colorScheme.primary;
     return MarkdownContent(
       content: decorated,
       isDark: widget.isDark,
-      readingHighlight: (context, text, style) => _ReadingMark(
-        key: ValueKey('$_partId'),
-        markKey: _markKey,
-        text: text,
-        style: style,
-        isDark: widget.isDark,
+      readingMark: ReadingMark(
+        color: accent.withValues(alpha: widget.isDark ? 0.32 : 0.22),
+        anchorKey: _markKey,
       ),
     );
   }
@@ -114,38 +110,6 @@ class _TtsReadingMarkdownState extends ConsumerState<TtsReadingMarkdown> {
       if (context == null || Scrollable.maybeOf(context) == null) return;
       Scrollable.ensureVisible(context, alignment: 0.5);
     });
-  }
-}
-
-class _ReadingMark extends StatelessWidget {
-  const _ReadingMark({
-    super.key,
-    required this.markKey,
-    required this.text,
-    required this.style,
-    required this.isDark,
-  });
-
-  final Key markKey;
-  final String text;
-  final TextStyle style;
-  final bool isDark;
-
-  @override
-  Widget build(BuildContext context) {
-    final accent = Theme.of(context).colorScheme.primary;
-    return DecoratedBox(
-      key: markKey,
-      decoration: BoxDecoration(
-        color: accent.withValues(alpha: isDark ? 0.32 : 0.22),
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Text(
-        text,
-        key: const ValueKey('tts_reading_mark_text'),
-        style: style,
-      ),
-    );
   }
 }
 

@@ -1,4 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../logger/app_logger.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 /// The app's one owner of the wakelock. wakelock_plus is a single global
@@ -22,12 +24,24 @@ class ScreenKeepAwake {
   Future<void> acquire(String holder) async {
     final first = _holders.isEmpty;
     _holders.add(holder);
-    if (first) await _apply(true);
+    if (first) await _set(true);
   }
 
   Future<void> release(String holder) async {
     if (!_holders.remove(holder)) return;
-    if (_holders.isEmpty) await _apply(false);
+    if (_holders.isEmpty) await _set(false);
+  }
+
+  /// Callers don't await this (the chat screen): a platform error must not
+  /// become an uncaught error, which shows the crash screen.
+  Future<void> _set(bool on) async {
+    try {
+      await _apply(on);
+    } catch (e) {
+      Log.warning(
+        'Could not ${on ? 'keep' : 'stop keeping'} the screen on: $e',
+      );
+    }
   }
 }
 

@@ -43,8 +43,8 @@ void main() {
       const spoken = 'Use bold words here. Then the rest.';
       final map = TtsReadingMap.build(content: content, spoken: spoken);
       expect(map.parts, hasLength(2));
-      // The first slice carries markdown so it can't be wrapped.
-      expect(map.parts.first.highlightable, isFalse);
+      // Closed markdown inside a sentence doesn't stop the highlight.
+      expect(map.parts.first.highlightable, isTrue);
       expect(map.parts.last.highlightable, isTrue);
     });
 
@@ -77,15 +77,33 @@ void main() {
       const content = 'First one. Second one.';
       final map = TtsReadingMap.build(content: content, spoken: content);
       final decorated = map.decoratedContent(map.parts.last);
-      expect(decorated, 'First one. `Second one.`');
+      expect(
+        decorated,
+        'First one. ${readingMarkStart}Second one.$readingMarkEnd',
+      );
     });
 
-    test('decoratedContent returns null when the slice is unsafe', () {
-      const content = 'Has **bold** here. Fine after.';
+    test('a sentence with closed markdown is marked (bold, code, links)', () {
+      const content =
+          'Has **bold** and `code` and [a link](https://example). Next.';
       final map = TtsReadingMap.build(
         content: content,
-        spoken: 'Has bold here. Fine after.',
+        spoken: 'Has bold and code and a link. Next.',
       );
+      expect(
+        map.decoratedContent(map.parts.first),
+        '${readingMarkStart}Has **bold** and `code` and [a link](https://example).'
+        '$readingMarkEnd Next.',
+      );
+    });
+
+    test('a sentence that would split markdown is left unmarked', () {
+      const content = '**Bold one. Bold two.** After.';
+      final map = TtsReadingMap.build(
+        content: content,
+        spoken: 'Bold one. Bold two. After.',
+      );
+      // "**Bold one." opens a bold its sentence doesn't close.
       expect(map.decoratedContent(map.parts.first), isNull);
     });
 
@@ -96,7 +114,10 @@ void main() {
         spoken: 'Item one. Item two.',
       );
       final decorated = map.decoratedContent(map.parts.first);
-      expect(decorated, '- `Item one.` Item two.');
+      expect(
+        decorated,
+        '- ${readingMarkStart}Item one.$readingMarkEnd Item two.',
+      );
     });
   });
 
