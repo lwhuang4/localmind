@@ -250,6 +250,7 @@
     "wake_reason_bad_phrase",
     "wake_reason_wait",
     "wake_reason_failed",
+    "dictation_language_tip",
     "keep_screen_on_in_chat",
     "keep_screen_on_in_chat_desc"
   ],
@@ -509,6 +510,7 @@
     "wake_reason_bad_phrase",
     "wake_reason_wait",
     "wake_reason_failed",
+    "dictation_language_tip",
     "keep_screen_on_in_chat",
     "keep_screen_on_in_chat_desc"
   ],
@@ -768,6 +770,7 @@
     "wake_reason_bad_phrase",
     "wake_reason_wait",
     "wake_reason_failed",
+    "dictation_language_tip",
     "keep_screen_on_in_chat",
     "keep_screen_on_in_chat_desc"
   ],
@@ -1027,6 +1030,7 @@
     "wake_reason_bad_phrase",
     "wake_reason_wait",
     "wake_reason_failed",
+    "dictation_language_tip",
     "keep_screen_on_in_chat",
     "keep_screen_on_in_chat_desc"
   ],
@@ -1286,6 +1290,7 @@
     "wake_reason_bad_phrase",
     "wake_reason_wait",
     "wake_reason_failed",
+    "dictation_language_tip",
     "keep_screen_on_in_chat",
     "keep_screen_on_in_chat_desc"
   ],
@@ -1545,6 +1550,7 @@
     "wake_reason_bad_phrase",
     "wake_reason_wait",
     "wake_reason_failed",
+    "dictation_language_tip",
     "keep_screen_on_in_chat",
     "keep_screen_on_in_chat_desc"
   ],
@@ -1804,6 +1810,7 @@
     "wake_reason_bad_phrase",
     "wake_reason_wait",
     "wake_reason_failed",
+    "dictation_language_tip",
     "keep_screen_on_in_chat",
     "keep_screen_on_in_chat_desc"
   ],
@@ -2063,6 +2070,7 @@
     "wake_reason_bad_phrase",
     "wake_reason_wait",
     "wake_reason_failed",
+    "dictation_language_tip",
     "keep_screen_on_in_chat",
     "keep_screen_on_in_chat_desc"
   ],
@@ -2308,6 +2316,7 @@
     "wake_reason_bad_phrase",
     "wake_reason_wait",
     "wake_reason_failed",
+    "dictation_language_tip",
     "keep_screen_on_in_chat",
     "keep_screen_on_in_chat_desc"
   ],
@@ -2423,6 +2432,7 @@
     "wake_reason_bad_phrase",
     "wake_reason_wait",
     "wake_reason_failed",
+    "dictation_language_tip",
     "keep_screen_on_in_chat",
     "keep_screen_on_in_chat_desc"
   ],
@@ -2668,6 +2678,7 @@
     "wake_reason_bad_phrase",
     "wake_reason_wait",
     "wake_reason_failed",
+    "dictation_language_tip",
     "keep_screen_on_in_chat",
     "keep_screen_on_in_chat_desc"
   ],
@@ -2783,6 +2794,7 @@
     "wake_reason_bad_phrase",
     "wake_reason_wait",
     "wake_reason_failed",
+    "dictation_language_tip",
     "keep_screen_on_in_chat",
     "keep_screen_on_in_chat_desc"
   ],
@@ -3042,6 +3054,7 @@
     "wake_reason_bad_phrase",
     "wake_reason_wait",
     "wake_reason_failed",
+    "dictation_language_tip",
     "keep_screen_on_in_chat",
     "keep_screen_on_in_chat_desc"
   ],
@@ -3301,6 +3314,7 @@
     "wake_reason_bad_phrase",
     "wake_reason_wait",
     "wake_reason_failed",
+    "dictation_language_tip",
     "keep_screen_on_in_chat",
     "keep_screen_on_in_chat_desc"
   ],
@@ -3416,6 +3430,7 @@
     "wake_reason_bad_phrase",
     "wake_reason_wait",
     "wake_reason_failed",
+    "dictation_language_tip",
     "keep_screen_on_in_chat",
     "keep_screen_on_in_chat_desc"
   ],
@@ -3675,6 +3690,7 @@
     "wake_reason_bad_phrase",
     "wake_reason_wait",
     "wake_reason_failed",
+    "dictation_language_tip",
     "keep_screen_on_in_chat",
     "keep_screen_on_in_chat_desc"
   ],
@@ -3934,6 +3950,7 @@
     "wake_reason_bad_phrase",
     "wake_reason_wait",
     "wake_reason_failed",
+    "dictation_language_tip",
     "keep_screen_on_in_chat",
     "keep_screen_on_in_chat_desc"
   ]

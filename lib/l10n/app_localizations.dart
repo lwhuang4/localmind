@@ -7971,6 +7971,12 @@ abstract class AppLocalizations {
   /// **'it failed: {error}'**
   String wake_reason_failed(String error);
 
+  /// No description provided for @dictation_language_tip.
+  ///
+  /// In en, this message translates to:
+  /// **'Dictation language: {name} (tap to change)'**
+  String dictation_language_tip(String name);
+
   /// No description provided for @keep_screen_on_in_chat.
   ///
   /// In en, this message translates to:

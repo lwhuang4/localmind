@@ -40,6 +40,7 @@ import 'attach_sheet.dart';
 import 'turn_instruction_chip.dart';
 import 'web_search_next_chip.dart';
 import 'wake_word_chip.dart';
+import 'dictation_language_chip.dart';
 import 'image_preview_dialog.dart';
 import '../../../voice_mode/views/voice_mode_overlay.dart';
 
@@ -425,6 +426,16 @@ class ChatInputBarState extends ConsumerState<ChatInputBar>
       case AttachAction.turnInstruction:
         await showTurnInstructionDialog(context, ref);
     }
+  }
+
+  /// The language chip changed the locale while dictating (PerfTrack
+  /// clang()): restart the dictation so the next utterance uses it.
+  Future<void> _restartDictationWithNewLanguage() async {
+    if (!ref.read(sttProvider).isListening) return;
+    _autoSend.cancel();
+    await ref.read(sttProvider.notifier).stopListening();
+    if (!mounted) return;
+    await _startDictation();
   }
 
   Future<void> _handleMicToggle() async {
@@ -1536,6 +1547,10 @@ class ChatInputBarState extends ConsumerState<ChatInputBar>
                 ),
                 if (!isImageGeneration) ...[
                   const WakeWordChip(),
+                  DictationLanguageChip(
+                    onCycled: (_) =>
+                        unawaited(_restartDictationWithNewLanguage()),
+                  ),
                   _buildMicButton(isListening, theme),
                 ],
                 const SizedBox(width: 6),

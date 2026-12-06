@@ -4483,6 +4483,11 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String dictation_language_tip(String name) {
+    return 'Dictation language: $name (tap to change)';
+  }
+
+  @override
   String get keep_screen_on_in_chat => 'Keep the screen on in chat';
 
   @override

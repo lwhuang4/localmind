@@ -29,6 +29,7 @@ import 'package:speech_to_text_platform_interface/speech_to_text_platform_interf
 
 class _FakeSpeech extends SpeechToTextPlatform {
   int listens = 0;
+  String? lastLocale;
 
   void say(String words, {bool last = false, bool endSession = true}) {
     onTextRecognition?.call(
@@ -60,6 +61,7 @@ class _FakeSpeech extends SpeechToTextPlatform {
     SpeechListenOptions? options,
   }) async {
     listens++;
+    lastLocale = localeId;
     onStatus?.call('listening');
     return true;
   }
@@ -136,6 +138,8 @@ class _Settings extends SettingsNotifier {
   AppSettings build() => _initial;
 }
 
+late _Settings _settingsState;
+
 late SpeechToTextPlatform _originalPlatform;
 late _FakeSpeech _fake;
 
@@ -158,6 +162,7 @@ Future<TextEditingController> _pumpBar(
   bool autoSend = false,
   String talkOverMode = 'auto',
   String dictationEngine = 'auto',
+  String dictationLocale = '',
   _FakeTalkOverMic? talkOverMic,
   List<String>? sent,
 }) async {
@@ -186,7 +191,7 @@ Future<TextEditingController> _pumpBar(
           ),
         ),
         settingsProvider.overrideWith(
-          () => _Settings(
+          () => _settingsState = _Settings(
             AppSettings(
               dictationSpokenPunctuation: spokenPunctuation,
               dictationVoiceCommands: voiceCommands,
@@ -200,6 +205,7 @@ Future<TextEditingController> _pumpBar(
               dictationAutoSend: autoSend,
               talkOverMode: talkOverMode,
               dictationEngine: dictationEngine,
+              dictationLocale: dictationLocale,
             ),
           ),
         ),
@@ -486,5 +492,89 @@ void main() {
       tester.element(find.byType(ChatInputBar)),
     );
     expect(container.read(sttProvider).error, whisperModelMissingCode);
+  });
+
+  group('dictation language chip', () {
+    const chipKey = ValueKey('dictation_language_chip');
+
+    Future<void> tapChip(WidgetTester tester) async {
+      await tester.tap(find.byKey(chipKey));
+      await tester.pump();
+      await tester.pump();
+    }
+
+    testWidgets('a tap cycles auto, EN, 中 and the running listen follows', (
+      tester,
+    ) async {
+      await _pumpBar(tester);
+      expect(
+        find.descendant(of: find.byKey(chipKey), matching: find.text('A')),
+        findsOneWidget,
+      );
+      await _startListening(tester);
+      expect(_fake.listens, 1);
+      expect(_fake.lastLocale, isNull);
+
+      await tapChip(tester);
+      expect(_settingsState.state.dictationLocale, 'en-US');
+      expect(_fake.listens, 2); // dictating: restarted with the new language
+      expect(_fake.lastLocale, 'en-US');
+      expect(
+        find.descendant(of: find.byKey(chipKey), matching: find.text('EN')),
+        findsOneWidget,
+      );
+
+      await tapChip(tester);
+      expect(_settingsState.state.dictationLocale, 'zh-CN');
+      expect(_fake.listens, 3);
+      expect(_fake.lastLocale, 'zh-CN');
+      expect(
+        find.descendant(of: find.byKey(chipKey), matching: find.text('\u4e2d')),
+        findsOneWidget,
+      );
+
+      await tapChip(tester);
+      expect(_settingsState.state.dictationLocale, isEmpty);
+      expect(_fake.listens, 4);
+      expect(_fake.lastLocale, isNull);
+    });
+
+    testWidgets('not dictating: a tap saves it and the next listen uses it', (
+      tester,
+    ) async {
+      await _pumpBar(tester);
+      await tapChip(tester);
+      expect(_fake.listens, 0);
+      await _startListening(tester);
+      expect(_fake.lastLocale, 'en-US');
+    });
+
+    testWidgets('a saved other locale shows its short code; a tap goes auto', (
+      tester,
+    ) async {
+      await _pumpBar(tester, dictationLocale: 'ja-JP');
+      expect(
+        find.descendant(of: find.byKey(chipKey), matching: find.text('JA')),
+        findsOneWidget,
+      );
+      await tapChip(tester);
+      expect(_settingsState.state.dictationLocale, isEmpty);
+      expect(
+        find.descendant(of: find.byKey(chipKey), matching: find.text('A')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('the tooltip names the language (PerfTrack DLANGS)', (
+      tester,
+    ) async {
+      await _pumpBar(tester, dictationLocale: 'zh-CN');
+      expect(
+        find.byTooltip(
+          'Dictation language: \u4e2d\u6587 Mandarin (tap to change)',
+        ),
+        findsOneWidget,
+      );
+    });
   });
 }
