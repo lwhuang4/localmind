@@ -1,0 +1,126 @@
+// Pure tests for the read-aloud sentence map (t87 E).
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:localmind/features/tts/utils/tts_reading.dart';
+
+void main() {
+  group('TtsReadingMap', () {
+    test('matches sentences into the processed text in order', () {
+      const content = 'Hello there. Second sentence here! Third one last.';
+      final map = TtsReadingMap.build(content: content, spoken: content);
+      expect(map.parts, hasLength(3));
+      expect(map.parts.first.normStart, 0);
+      // Offsets advance monotonically.
+      expect(
+        map.parts[1].normStart,
+        greaterThanOrEqualTo(map.parts.first.normEnd),
+      );
+      expect(
+        map.parts[2].normStart,
+        greaterThanOrEqualTo(map.parts[1].normEnd),
+      );
+    });
+
+    test('partForSpokenOffset walks through the reply', () {
+      const content = 'Alpha. Bravo. Charlie.';
+      final map = TtsReadingMap.build(content: content, spoken: content);
+      expect(map.parts, hasLength(3));
+      expect(map.partForSpokenOffset(content, 0)!.sourceStart, 0);
+      final first = map.parts.first;
+      final second = map.parts[1];
+      expect(
+        map.partForSpokenOffset(content, first.normStart)!.normStart,
+        first.normStart,
+      );
+      expect(
+        map.partForSpokenOffset(content, second.normStart)!.normStart,
+        second.normStart,
+      );
+    });
+
+    test('matches when markdown was stripped for speech', () {
+      const content = 'Use **bold** words here. Then the rest.';
+      const spoken = 'Use bold words here. Then the rest.';
+      final map = TtsReadingMap.build(content: content, spoken: spoken);
+      expect(map.parts, hasLength(2));
+      // The first slice carries markdown so it can't be wrapped.
+      expect(map.parts.first.highlightable, isFalse);
+      expect(map.parts.last.highlightable, isTrue);
+    });
+
+    test('code blocks and tables are never part of the reading', () {
+      const content =
+          'Intro line.\n'
+          '```\n'
+          'code that is not spoken\n'
+          '```\n'
+          '| a | b |\n'
+          '| - | - |\n'
+          'Outro line.';
+      const spoken = 'Intro line. Outro line.';
+      final map = TtsReadingMap.build(content: content, spoken: spoken);
+      expect(map.parts, hasLength(2));
+      expect(
+        content.substring(
+          map.parts.first.sourceStart,
+          map.parts.first.sourceEnd,
+        ),
+        'Intro line.',
+      );
+      expect(
+        content.substring(map.parts.last.sourceStart, map.parts.last.sourceEnd),
+        'Outro line.',
+      );
+    });
+
+    test('decoratedContent wraps the chosen sentence only', () {
+      const content = 'First one. Second one.';
+      final map = TtsReadingMap.build(content: content, spoken: content);
+      final decorated = map.decoratedContent(map.parts.last);
+      expect(decorated, 'First one. `Second one.`');
+    });
+
+    test('decoratedContent returns null when the slice is unsafe', () {
+      const content = 'Has **bold** here. Fine after.';
+      final map = TtsReadingMap.build(
+        content: content,
+        spoken: 'Has bold here. Fine after.',
+      );
+      expect(map.decoratedContent(map.parts.first), isNull);
+    });
+
+    test('list markers stay outside the highlight wrap', () {
+      const content = '- Item one. Item two.';
+      final map = TtsReadingMap.build(
+        content: content,
+        spoken: 'Item one. Item two.',
+      );
+      final decorated = map.decoratedContent(map.parts.first);
+      expect(decorated, '- `Item one.` Item two.');
+    });
+  });
+
+  group('readingOffsetOf', () {
+    test('prefers the engine-reported offset', () {
+      expect(
+        readingOffsetOf(
+          chunks: const ['a', 'bb'],
+          currentChunkIndex: 1,
+          spokenCharOffset: 5,
+        ),
+        5,
+      );
+    });
+
+    test('falls back to the start of the current chunk', () {
+      expect(
+        readingOffsetOf(
+          chunks: const ['aaa', 'bb', 'c'],
+          currentChunkIndex: 2,
+          spokenCharOffset: -1,
+        ),
+        5,
+      );
+    });
+  });
+}

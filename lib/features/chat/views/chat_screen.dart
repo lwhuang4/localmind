@@ -14,6 +14,7 @@ import 'package:localmind/features/conversations/views/components/rename_convers
 import 'package:localmind/features/models/views/model_picker_sheet.dart';
 import 'package:localmind/features/personas/providers/personas_providers.dart';
 import 'package:localmind/features/servers/providers/server_providers.dart';
+import 'package:localmind/features/tts/providers/reading_follow_provider.dart';
 import 'package:localmind/features/tts/views/components/tts_player_bar.dart';
 import 'package:localmind/core/providers/app_providers.dart';
 import '../data/export_service.dart';
@@ -27,6 +28,7 @@ import 'components/top_bar/screen_app_bar.dart';
 import 'components/message_list/message_area.dart';
 import 'components/chat_bottom_bar.dart';
 import 'components/chat_screen_keep_awake.dart';
+import 'components/tts_reading_markdown.dart';
 import 'package:localmind/core/models/enums.dart';
 import 'package:localmind/features/conversations/views/components/conversation_list.dart';
 import 'package:localmind/features/personas/views/components/persona_picker_sheet.dart';
@@ -342,20 +344,27 @@ class _ChatBody extends ConsumerWidget {
                 : const BoxDecoration(),
             child: Stack(
               children: [
-                NotificationListener<Notification>(
-                  onNotification: autoScroll.handleNotification,
-                  child: MessageArea(
-                    isLoading: isLoading,
-                    messages: messages,
-                    activeConversation: activeConversation,
-                    errorMessage: errorMessage,
-                    selectedModel: selectedModel,
-                    isStreaming: isStreaming,
-                    scrollController: scrollController,
-                    autoScroll: autoScroll,
-                    effectiveBottomInset: effectiveBottomInset,
-                    keyboardBottomInset: keyboardBottomInset,
-                    onModelPicker: onModelPicker,
+                // A touch on the list while a reply is read suspends the
+                // sentence following and brings up the 'Follow reading'
+                // chip (PerfTrack only stops on user input).
+                Listener(
+                  onPointerDown: (_) =>
+                      ref.read(readingFollowProvider.notifier).userTouched(),
+                  child: NotificationListener<Notification>(
+                    onNotification: autoScroll.handleNotification,
+                    child: MessageArea(
+                      isLoading: isLoading,
+                      messages: messages,
+                      activeConversation: activeConversation,
+                      errorMessage: errorMessage,
+                      selectedModel: selectedModel,
+                      isStreaming: isStreaming,
+                      scrollController: scrollController,
+                      autoScroll: autoScroll,
+                      effectiveBottomInset: effectiveBottomInset,
+                      keyboardBottomInset: keyboardBottomInset,
+                      onModelPicker: onModelPicker,
+                    ),
                   ),
                 ),
                 ChatBottomBar(
@@ -369,6 +378,16 @@ class _ChatBody extends ConsumerWidget {
                       keyboardBottomInset +
                       (keyboardBottomInset > 0 ? 0 : effectiveBottomInset) +
                       newTextButtonGap,
+                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom:
+                      keyboardBottomInset +
+                      (keyboardBottomInset > 0 ? 0 : effectiveBottomInset) +
+                      newTextButtonGap +
+                      44,
+                  child: const Center(child: ReadAloudFollowButton()),
                 ),
               ],
             ),

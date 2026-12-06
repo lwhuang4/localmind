@@ -9,6 +9,7 @@ import 'package:localmind/features/chat/views/components/typing_indicator.dart';
 import 'package:localmind/features/chat/views/components/reasoning_widget.dart';
 import 'package:localmind/features/chat/views/components/message_action_bar.dart';
 import 'package:localmind/features/chat/views/components/message_actions_sheet.dart';
+import 'package:localmind/features/chat/views/components/tts_reading_markdown.dart';
 import 'package:localmind/features/chat/views/components/message_variant_navigator.dart';
 import 'markdown/themed_gpt_markdown.dart';
 import 'package:localmind/features/chat/providers/generation_session.dart';
@@ -130,7 +131,11 @@ class AssistantBubble extends StatelessWidget {
                 ),
               )
             else if (message.content.trim().isNotEmpty)
-              MarkdownContent(content: message.content, isDark: isDark),
+              TtsReadingMarkdown(
+                messageId: message.id,
+                content: message.content,
+                isDark: isDark,
+              ),
             if (isStreaming) const ImageToolProgress(),
             if (message.stopReason == toolLimitStopReason && !isStreaming)
               Padding(

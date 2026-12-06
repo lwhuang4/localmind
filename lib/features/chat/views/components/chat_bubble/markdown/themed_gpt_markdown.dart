@@ -21,6 +21,7 @@ class ThemedGptMarkdown extends StatelessWidget {
     required this.style,
     this.convertHtml = true,
     this.onAccent = false,
+    this.readingHighlight,
   });
 
   final String content;
@@ -30,6 +31,11 @@ class ThemedGptMarkdown extends StatelessWidget {
   /// Rewrite HTML tags in [content] as markdown (see [normalizeInlineHtml])
   /// and hide `<tool_call>` markup a model printed instead of calling a tool.
   final bool convertHtml;
+
+  /// While a reply is read aloud, `==…==` wraps the sentence being spoken;
+  /// this draws it as a highlight instead of the inline-code chip (t87 E).
+  final Widget? Function(BuildContext context, String text, TextStyle style)?
+  readingHighlight;
 
   /// Drawn on a solid coloured fill (the user's bubble): links white and
   /// underlined, inline code on a dark chip, quote bars light, and code
@@ -118,12 +124,16 @@ class ThemedGptMarkdown extends StatelessWidget {
           isDark: dark,
           closed: closed,
         ),
-        highlightBuilder: (context, text, style) => MarkdownInlineCode(
-          text: text,
-          style: style,
-          isDark: dark,
-          onAccent: onAccent,
-        ),
+        highlightBuilder: readingHighlight != null
+            ? (context, text, style) =>
+                  readingHighlight!(context, text, style) ??
+                  const SizedBox.shrink()
+            : (context, text, style) => MarkdownInlineCode(
+                text: text,
+                style: style,
+                isDark: dark,
+                onAccent: onAccent,
+              ),
         tableBuilder: (context, rows, textStyle, config) => MarkdownTable(
           rows: rows,
           style: textStyle,
@@ -278,14 +288,23 @@ class MarkdownContent extends StatelessWidget {
     super.key,
     required this.content,
     required this.isDark,
+    this.readingHighlight,
   });
 
   final String content;
   final bool isDark;
 
+  /// See [ThemedGptMarkdown.readingHighlight].
+  final Widget? Function(BuildContext context, String text, TextStyle style)?
+  readingHighlight;
+
   @override
   Widget build(BuildContext context) {
-    return MarkdownBodyContent(content: content, isDark: isDark);
+    return MarkdownBodyContent(
+      content: content,
+      isDark: isDark,
+      readingHighlight: readingHighlight,
+    );
   }
 }
 
@@ -300,17 +319,23 @@ class MarkdownBodyContent extends StatelessWidget {
     required this.content,
     required this.isDark,
     this.selectable = true,
+    this.readingHighlight,
   });
 
   final String content;
   final bool isDark;
   final bool selectable;
 
+  /// See [ThemedGptMarkdown.readingHighlight].
+  final Widget? Function(BuildContext context, String text, TextStyle style)?
+  readingHighlight;
+
   @override
   Widget build(BuildContext context) {
     final markdown = ThemedGptMarkdown(
       content: content,
       isDark: isDark,
+      readingHighlight: readingHighlight,
       style: TextStyle(
         color: isDark ? Colors.white : Colors.black,
         fontSize: 15,

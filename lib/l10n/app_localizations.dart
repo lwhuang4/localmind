@@ -1995,6 +1995,12 @@ abstract class AppLocalizations {
   /// **'Read new replies aloud'**
   String get auto_speak_replies;
 
+  /// Chip that scrolls back to the sentence being read aloud
+  ///
+  /// In en, this message translates to:
+  /// **'Follow reading'**
+  String get follow_reading;
+
   /// Auto-speak switch help text
   ///
   /// In en, this message translates to:
