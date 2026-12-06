@@ -13,6 +13,7 @@ import 'package:flutter_tts/flutter_tts.dart';
 import '../../../core/logger/app_logger.dart';
 import '../../../core/models/enums.dart';
 import '../../../core/providers/app_providers.dart';
+import '../../../core/services/voice_audio_channels.dart';
 import '../../../core/utils/safe_file_picker.dart';
 import '../utils/tts_text_processor.dart';
 import 'tts_model_providers.dart';
@@ -21,6 +22,9 @@ import '../data/shared_flutter_tts.dart';
 import '../data/system_tts_configuration.dart';
 import 'tts_worker.dart';
 import '../utils/wav_merge.dart';
+import '../../stt/providers/stt_providers.dart';
+import '../../stt/talk_over/talk_over.dart';
+import '../../voice_mode/providers/voice_mode_provider.dart';
 
 final ttsProvider = NotifierProvider<TtsNotifier, TtsState>(() {
   return TtsNotifier();
@@ -153,8 +157,25 @@ class TtsState {
 }
 
 class TtsNotifier extends Notifier<TtsState> {
-  TtsNotifier({AudioPlayer? player, this._workerEntry = ttsWorkerEntry})
-    : _player = player ?? AudioPlayer();
+  TtsNotifier({
+    AudioPlayer? player,
+    this._workerEntry = ttsWorkerEntry,
+    Aec3SpeakerChannel? aec3,
+    bool? isAndroid,
+  }) : _player = player ?? AudioPlayer(),
+       _aec3 = aec3 ?? Aec3SpeakerChannel(),
+       _isAndroid = isAndroid ?? Platform.isAndroid;
+
+  final Aec3SpeakerChannel _aec3;
+  final bool _isAndroid;
+  StreamSubscription<Aec3SpeakerEvent>? _aec3Events;
+  List<String> _aec3Pieces = const [];
+  int _aec3Generation = -1;
+
+  /// True while the current reading plays through AEC3 (talk-over then
+  /// cleans the microphone with it).
+  bool get aec3Reading =>
+      _aec3Generation >= 0 && _aec3Generation == _systemSpeakGeneration;
 
   FlutterTts? _flutterTts;
   final _systemTtsConfiguration = SystemTtsConfiguration();
@@ -286,6 +307,8 @@ class TtsNotifier extends Notifier<TtsState> {
       _positionSubscription?.cancel();
       _durationSubscription?.cancel();
       _systemProgressTimer?.cancel();
+      _aec3Events?.cancel();
+      if (_aec3Generation >= 0) unawaited(_aec3.stop());
       _onChunkChanged.close();
       if (!_isPlayerDisposed) {
         _isPlayerDisposed = true;
@@ -481,6 +504,70 @@ class TtsNotifier extends Notifier<TtsState> {
         playingContent: state.playingContent,
       );
     });
+  }
+
+  bool _voiceModeActive() {
+    if (!ref.exists(voiceModeProvider)) return false;
+    final voice = ref.read(voiceModeProvider);
+    return voice.isActive || voice.phase != VoiceModePhase.idle;
+  }
+
+  /// Reads [text] with the phone's TTS through AEC3 (PerfTrack Speak's aec3
+  /// path); false when it can't, so the caller uses flutter_tts.
+  Future<bool> _speakAec3(String text, int generation) async {
+    final pieces = aec3Pieces(text);
+    if (pieces.isEmpty) return false;
+    _aec3Events ??= _aec3.events.listen(_onAec3Event);
+    // flutter_tts on Android doubles its rate, so this matches it.
+    final rate = (ref.read(settingsProvider).ttsSpeed * state.playbackSpeed)
+        .clamp(0.1, 4.0)
+        .toDouble();
+    final started = await _aec3.speak(pieces, rate: rate);
+    if (_isStopping || generation != _systemSpeakGeneration) {
+      if (started) unawaited(_aec3.stop());
+      return true;
+    }
+    if (!started) {
+      Log.warning('AEC3 reading unavailable; using the phone voice as usual');
+      return false;
+    }
+    _aec3Pieces = pieces;
+    _aec3Generation = generation;
+    return true;
+  }
+
+  void _onAec3Event(Aec3SpeakerEvent event) {
+    final generation = _aec3Generation;
+    if (generation < 0 || generation != _systemSpeakGeneration) return;
+    if (_isStopping) return;
+    _aec3Generation = -1;
+    if (event.done) {
+      _finishSystemReading();
+      return;
+    }
+    Log.warning('AEC3 reading failed (${event.error}); the rest as usual');
+    final rest = _aec3Pieces
+        .skip(event.failedAt.clamp(0, _aec3Pieces.length))
+        .join(' ');
+    if (rest.trim().isEmpty) {
+      _finishSystemReading();
+      return;
+    }
+    unawaited(_flutterTts?.speak(rest));
+  }
+
+  void _finishSystemReading() {
+    _resetSystemSeekState();
+    state = state.copyWith(
+      isSpeaking: false,
+      isPaused: false,
+      playingContent: null,
+      clearPlayingTarget: true,
+      resetProgress: true,
+      canSeek: false,
+      chunks: const [],
+      currentChunkIndex: -1,
+    );
   }
 
   void _resetSystemSeekState() {
@@ -756,6 +843,15 @@ class TtsNotifier extends Notifier<TtsState> {
     if (await tryPlayCached()) return;
 
     if (resolvedEngine == EngineId.system) {
+      final useAec3 =
+          _isAndroid &&
+          !isPreview &&
+          settings.talkOverEngine == 'aec3' &&
+          talkOverWanted(
+            settings.talkOverMode,
+            dictating: ref.read(sttProvider).isListening,
+            voiceMode: _voiceModeActive(),
+          );
       _currentSessionId++;
       _flutterTts ??= sharedFlutterTts;
       _resetSystemSeekState();
@@ -820,17 +916,7 @@ class TtsNotifier extends Notifier<TtsState> {
         });
         _flutterTts!.setCompletionHandler(() {
           if (_isStopping || speakGeneration != _systemSpeakGeneration) return;
-          _resetSystemSeekState();
-          state = state.copyWith(
-            isSpeaking: false,
-            isPaused: false,
-            playingContent: null,
-            clearPlayingTarget: true,
-            resetProgress: true,
-            canSeek: false,
-            chunks: const [],
-            currentChunkIndex: -1,
-          );
+          _finishSystemReading();
         });
         _flutterTts!.setErrorHandler((msg) {
           if (_isStopping || speakGeneration != _systemSpeakGeneration) return;
@@ -854,6 +940,7 @@ class TtsNotifier extends Notifier<TtsState> {
         if (_isStopping || speakGeneration != _systemSpeakGeneration) return;
         _systemSpeakStart = DateTime.now();
         _startSystemProgressTimer(speakGeneration);
+        if (useAec3 && await _speakAec3(text, speakGeneration)) return;
         final result = await _flutterTts!.speak(text);
         if (result == 0 || result == -1) {
           throw StateError('The selected TTS engine could not speak');
@@ -1157,6 +1244,10 @@ class TtsNotifier extends Notifier<TtsState> {
   void pause() {
     if (state.isPaused || !state.isSpeaking) return;
     if (state.activeEngine == EngineId.system) {
+      if (_aec3Generation >= 0) {
+        _aec3Generation = -1;
+        unawaited(_aec3.stop());
+      }
       _flutterTts?.pause();
     } else {
       _player.pause();
@@ -1204,6 +1295,10 @@ class TtsNotifier extends Notifier<TtsState> {
       await _player.stop();
       await _player.clearAudioSources();
     } catch (_) {}
+    if (_aec3Generation >= 0) {
+      _aec3Generation = -1;
+      await _aec3.stop();
+    }
     try {
       await _flutterTts?.stop();
     } catch (error) {

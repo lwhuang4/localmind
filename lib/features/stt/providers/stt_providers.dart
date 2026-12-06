@@ -4,10 +4,14 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
 import '../../../core/logger/app_logger.dart';
 import '../../../core/providers/app_providers.dart';
+import '../../../core/services/voice_audio_channels.dart';
+import '../whisper/whisper_backend.dart';
+import '../whisper/whisper_dictation.dart';
 import '../utils/stt_error_messages.dart';
 
 /// Double in dB-ish units (iOS) or 0..1-ish (Android) reported by the
@@ -47,8 +51,25 @@ class SttNotifier extends Notifier<SttState> {
   SttNotifier({
     SpeechToText Function()? speechFactory,
     DateTime Function()? clock,
+    WhisperDictation Function()? whisperFactory,
+    Future<bool> Function()? micPermission,
   }) : _speechFactory = speechFactory ?? SpeechToText.new,
-       _clock = clock ?? DateTime.now;
+       _clock = clock ?? DateTime.now,
+       _whisperFactory = whisperFactory ?? _defaultWhisper,
+       _micPermission = micPermission ?? _requestMic;
+
+  final WhisperDictation Function() _whisperFactory;
+  final Future<bool> Function() _micPermission;
+  WhisperDictation? _whisper;
+  int _whisperRun = 0;
+
+  static WhisperDictation _defaultWhisper() => WhisperDictation(
+    backend: ChannelWhisperBackend(),
+    mic: () => micPcmFrames('plain'),
+  );
+
+  static Future<bool> _requestMic() async =>
+      (await Permission.microphone.request()).isGranted;
 
   /// Delay before re-listening after an `error_client`, giving the platform
   /// recognizer time to release the previous session.
@@ -91,6 +112,7 @@ class SttNotifier extends Notifier<SttState> {
   SttState build() {
     _speech = _speechFactory();
     ref.onDispose(() {
+      unawaited(_whisper?.dispose());
       try {
         _speech.cancel();
       } catch (e) {
@@ -167,7 +189,11 @@ class SttNotifier extends Notifier<SttState> {
     void Function(String)? onFinal,
     SoundLevelChange? onSoundLevelChange,
     bool continuous = false,
+    WhisperDictationOptions? whisper,
   }) async {
+    if (whisper != null) {
+      return _startWhisper(whisper, onResult: onResult, onFinal: onFinal);
+    }
     final available = await initSpeech();
     if (!ref.mounted) return;
     if (!available) {
@@ -192,6 +218,42 @@ class SttNotifier extends Notifier<SttState> {
       onSoundLevelChange: onSoundLevelChange,
     );
     await _relisten!();
+  }
+
+  /// Whisper on phone (PerfTrack's 'local' engine).
+  Future<void> _startWhisper(
+    WhisperDictationOptions options, {
+    required void Function(String) onResult,
+    void Function(String)? onFinal,
+  }) async {
+    final run = ++_whisperRun;
+    if (!await _micPermission()) {
+      if (!ref.mounted) return;
+      state = state.copyWith(error: 'Microphone permission denied');
+      return;
+    }
+    if (!ref.mounted || run != _whisperRun) return;
+    state = state.copyWith(
+      isListening: true,
+      recognizedWords: '',
+      clearError: true,
+    );
+    final whisper = _whisper ??= _whisperFactory();
+    await whisper.start(
+      options,
+      onFinal: (text) {
+        if (!ref.mounted) return;
+        final words = cleanRecognizedSpeech(text);
+        if (words.isEmpty) return;
+        state = state.copyWith(recognizedWords: words);
+        onResult(words);
+        onFinal?.call(words);
+      },
+      onEnd: (error) {
+        if (!ref.mounted || run != _whisperRun) return;
+        state = state.copyWith(isListening: false, error: error);
+      },
+    );
   }
 
   Future<void> _listen({
@@ -297,7 +359,18 @@ class SttNotifier extends Notifier<SttState> {
     return true;
   }
 
+  /// Shows [error] (e.g. [whisperModelMissingCode]) like a recognizer error.
+  void reportError(String error) {
+    state = state.copyWith(isListening: false, error: error);
+  }
+
   Future<void> stopListening() async {
+    if (_whisper?.running ?? false) {
+      _whisperRun++;
+      await _whisper!.stop();
+      if (ref.mounted) state = state.copyWith(isListening: false);
+      return;
+    }
     _continuous = false;
     // Invalidate the current session so any in-flight status callbacks
     // are ignored.
@@ -314,6 +387,12 @@ class SttNotifier extends Notifier<SttState> {
   }
 
   Future<void> cancelListening() async {
+    if (_whisper?.running ?? false) {
+      _whisperRun++;
+      await _whisper!.stop(flush: false);
+      if (ref.mounted) state = state.copyWith(isListening: false);
+      return;
+    }
     _continuous = false;
     _relisten = null;
     _session++;

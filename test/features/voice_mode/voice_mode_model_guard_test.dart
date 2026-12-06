@@ -8,6 +8,7 @@ import 'package:localmind/core/models/enums.dart';
 import 'package:localmind/features/on_device/providers/on_device_providers.dart';
 import 'package:localmind/features/servers/data/models/server.dart';
 import 'package:localmind/features/servers/providers/server_providers.dart';
+import 'package:localmind/features/stt/whisper/whisper_dictation.dart';
 import 'package:localmind/features/stt/providers/stt_providers.dart';
 import 'package:localmind/features/stt/utils/stt_error_messages.dart';
 import 'package:localmind/features/tts/providers/tts_providers.dart';
@@ -222,6 +223,7 @@ class _RecordingSttNotifier extends SttNotifier {
     void Function(String)? onFinal,
     SoundLevelChange? onSoundLevelChange,
     bool continuous = false,
+    WhisperDictationOptions? whisper,
   }) async {
     events.add('startListening');
     startCount++;
