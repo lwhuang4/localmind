@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:localmind/core/models/enums.dart';
 import 'package:localmind/core/providers/app_providers.dart';
 import 'package:localmind/core/providers/storage_providers.dart';
 import 'package:localmind/core/theme/app_theme.dart';
@@ -23,7 +24,7 @@ import 'package:speech_to_text_platform_interface/speech_to_text_platform_interf
 class _FakeSpeech extends SpeechToTextPlatform {
   int listens = 0;
 
-  void say(String words, {bool last = false}) {
+  void say(String words, {bool last = false, bool endSession = true}) {
     onTextRecognition?.call(
       jsonEncode({
         'alternates': [
@@ -33,7 +34,7 @@ class _FakeSpeech extends SpeechToTextPlatform {
       }),
     );
     // A real recognizer ends the session after the final result.
-    if (last) onStatus?.call('done');
+    if (last && endSession) onStatus?.call('done');
   }
 
   @override
@@ -96,9 +97,23 @@ class _Settings extends SettingsNotifier {
 late SpeechToTextPlatform _originalPlatform;
 late _FakeSpeech _fake;
 
+final _testServer = Server(
+  id: 'remote',
+  name: 'Remote',
+  type: ServerType.ollama,
+  host: '127.0.0.1',
+  port: 11434,
+  createdAt: DateTime.utc(2026, 9, 28),
+  lastConnectedAt: DateTime.utc(2026, 9, 28),
+  status: ConnectionStatus.connected,
+);
+
 Future<TextEditingController> _pumpBar(
   WidgetTester tester, {
   bool spokenPunctuation = true,
+  bool voiceCommands = true,
+  bool continuous = false,
+  List<String>? sent,
 }) async {
   SharedPreferences.setMockInitialValues({});
   final prefs = await SharedPreferences.getInstance();
@@ -113,9 +128,25 @@ Future<TextEditingController> _pumpBar(
         sttProvider.overrideWith(
           () => SttNotifier(speechFactory: SpeechToText.withMethodChannel),
         ),
+        activeChatTargetProvider.overrideWithValue(
+          ActiveChatTarget(
+            server: _testServer,
+            selectedModel: null,
+            effectiveModelId: 'm',
+            modelLabel: 'M',
+          ),
+        ),
         settingsProvider.overrideWith(
           () => _Settings(
-            AppSettings(dictationSpokenPunctuation: spokenPunctuation),
+            AppSettings(
+              dictationSpokenPunctuation: spokenPunctuation,
+              dictationVoiceCommands: voiceCommands,
+              // These tests drive the recognizer by hand; continuous mode
+              // would restart it behind their back (stt_continuous_test.dart
+              // covers it). The command tests opt in where PerfTrack keeps
+              // listening after a command.
+              dictationContinuous: continuous,
+            ),
           ),
         ),
       ],
@@ -131,7 +162,10 @@ Future<TextEditingController> _pumpBar(
           ],
           supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
-            body: ChatInputBar(onSend: (text, {attachments}) {}, onStop: () {}),
+            body: ChatInputBar(
+              onSend: (text, {attachments}) => sent?.add(text),
+              onStop: () {},
+            ),
           ),
         ),
       ),
@@ -202,5 +236,61 @@ void main() {
     await tester.pump();
     expect(find.byTooltip('Start listening'), findsOneWidget);
     expect(controller.text, 'typed');
+  });
+
+  testWidgets('"send it" sends the words and keeps listening', (tester) async {
+    final sent = <String>[];
+    final controller = await _pumpBar(tester, sent: sent, continuous: true);
+    await _startListening(tester);
+    // endSession: false keeps the recognizer session (and its timers) down
+    // to one; the continuous restart itself is covered by
+    // stt_continuous_test.dart.
+    _fake.say('hello there send it', last: true, endSession: false);
+    await tester.pump();
+    expect(sent, ['Hello there']);
+    expect(controller.text, '');
+    expect(find.byTooltip('Stop listening'), findsOneWidget);
+  });
+
+  testWidgets('"stop listening" stops and keeps the text', (tester) async {
+    final sent = <String>[];
+    final controller = await _pumpBar(tester, sent: sent);
+    await _startListening(tester);
+    _fake.say('draft reply stop listening', last: true);
+    await tester.pump();
+    expect(controller.text, 'Draft reply');
+    expect(find.byTooltip('Start listening'), findsOneWidget);
+    expect(sent, isEmpty);
+  });
+
+  testWidgets('"clear everything" empties the box and Undo brings it back', (
+    tester,
+  ) async {
+    final controller = await _pumpBar(tester);
+    await tester.enterText(find.byType(TextField).first, 'abc');
+    await tester.pump();
+    controller.selection = const TextSelection.collapsed(offset: 3);
+    await tester.pump();
+    await _startListening(tester);
+    _fake.say('clear everything', last: true);
+    await tester.pump();
+    expect(controller.text, '');
+    // Let the SnackBar finish its entrance animation before tapping.
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('Undo'));
+    await tester.pump();
+    expect(controller.text, 'abc');
+  });
+
+  testWidgets('commands are plain words when the setting is off', (
+    tester,
+  ) async {
+    final sent = <String>[];
+    final controller = await _pumpBar(tester, voiceCommands: false, sent: sent);
+    await _startListening(tester);
+    _fake.say('ok send it', last: true);
+    await tester.pump();
+    expect(controller.text, 'Ok send it');
+    expect(sent, isEmpty);
   });
 }

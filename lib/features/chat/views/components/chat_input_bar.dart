@@ -426,11 +426,67 @@ class ChatInputBarState extends ConsumerState<ChatInputBar>
   }
 
   void _onSpeechFinal(String words) {
-    _insertDictation(words, isFinal: true);
-    // The next words (after a pause) go after these.
-    if (mounted && _dictation != null) {
-      _dictation = DictationSnapshot.of(_controller.value);
+    final dictation = _dictation;
+    if (!mounted || dictation == null) return;
+    final settings = ref.read(settingsProvider);
+    final command = settings.dictationVoiceCommands
+        ? matchVoiceCommand(words)
+        : null;
+    if (command == null) {
+      _insertDictation(words, isFinal: true);
+      // The next words (after a pause) go after these.
+      if (mounted && _dictation != null) {
+        _dictation = DictationSnapshot.of(_controller.value);
+      }
+      return;
     }
+    // The text as it was before this utterance's words went in.
+    final before = TextEditingValue(
+      text: dictation.base + dictation.tail,
+      selection: TextSelection.collapsed(offset: dictation.base.length),
+    );
+    setState(() {
+      _controller.value = command.command == VoiceCommand.clear
+          ? const TextEditingValue()
+          : dictation.apply(
+              command.text,
+              spokenPunctuation: settings.dictationSpokenPunctuation,
+              isFinal: true,
+            );
+    });
+    switch (command.command) {
+      case VoiceCommand.send:
+        _handleSubmit();
+        _dictation = DictationSnapshot.of(_controller.value);
+      case VoiceCommand.stop:
+        _dictation = null;
+        unawaited(ref.read(sttProvider.notifier).stopListening());
+      case VoiceCommand.clear:
+        _dictation = DictationSnapshot.of(_controller.value);
+        _offerUndoClear(before);
+    }
+  }
+
+  /// "Cleared" with Undo for 5 s after "clear everything".
+  void _offerUndoClear(TextEditingValue before) {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    messenger?.hideCurrentSnackBar();
+    messenger?.showSnackBar(
+      SnackBar(
+        content: const Text('Cleared'),
+        duration: const Duration(seconds: 5),
+        action: SnackBarAction(
+          label: 'Undo',
+          onPressed: () {
+            if (!mounted) return;
+            setState(() => _controller.value = before);
+            if (_dictation != null) {
+              _dictation = DictationSnapshot.of(_controller.value);
+            }
+          },
+        ),
+      ),
+    );
   }
 
   void _insertDictation(String words, {required bool isFinal}) {
