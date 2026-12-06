@@ -9,15 +9,18 @@ void main() {
   final calls = <MethodCall>[];
   String? engine;
   bool fail = false;
+  Map<String, String>? defaultVoice;
 
   setUp(() {
     calls.clear();
     engine = 'org.example.sherpatts';
     fail = false;
+    defaultVoice = {'name': 'en-gb-x-gba-local', 'locale': 'en-GB'};
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
           calls.add(call);
           if (call.method == 'getDefaultEngine') return engine;
+          if (call.method == 'getDefaultVoice') return defaultVoice;
           if (call.method == 'setEngine' && fail) {
             throw PlatformException(code: 'TtsError');
           }
@@ -85,23 +88,50 @@ void main() {
         text: '你好 world',
         zhVoiceJson: zhJson,
       );
-      expect(calls.map((c) => c.method), ['setLanguage', 'setVoice']);
-      expect(calls[0].arguments, 'zh-CN');
-      expect(calls[1].arguments, {'name': 'xiaowei', 'locale': 'zh-CN'});
+      expect(calls.map((c) => c.method), [
+        'getDefaultVoice',
+        'setLanguage',
+        'setVoice',
+      ]);
+      expect(calls[1].arguments, 'zh-CN');
+      expect(calls[2].arguments, {'name': 'xiaowei', 'locale': 'zh-CN'});
     });
 
-    test('English after Chinese goes back to the engine default', () async {
+    test('English after Chinese restores the engine\'s own voice, no forced '
+        'language', () async {
       final config = SystemTtsConfiguration();
       final tts = FlutterTts();
       await config.applySpeechLanguage(tts, text: '你好', zhVoiceJson: zhJson);
+      await config.applySpeechLanguage(tts, text: '再见', zhVoiceJson: zhJson);
+      expect(calls.where((c) => c.method == 'getDefaultVoice'), hasLength(1));
       calls.clear();
       await config.applySpeechLanguage(
         tts,
         text: 'hello there',
         zhVoiceJson: zhJson,
       );
-      expect(calls.map((c) => c.method), ['clearVoice', 'setLanguage']);
-      expect(calls[1].arguments, 'en-US');
+      expect(calls.map((c) => c.method), ['setVoice']);
+      expect(calls.single.arguments, {
+        'name': 'en-gb-x-gba-local',
+        'locale': 'en-GB',
+      });
+      calls.clear();
+      await config.applySpeechLanguage(
+        tts,
+        text: 'still english',
+        zhVoiceJson: zhJson,
+      );
+      expect(calls, isEmpty);
+    });
+
+    test('no default voice reported: back to the engine default', () async {
+      defaultVoice = null;
+      final config = SystemTtsConfiguration();
+      final tts = FlutterTts();
+      await config.applySpeechLanguage(tts, text: '你好', zhVoiceJson: zhJson);
+      calls.clear();
+      await config.applySpeechLanguage(tts, text: 'hi', zhVoiceJson: zhJson);
+      expect(calls.map((c) => c.method), ['clearVoice']);
     });
 
     test('nothing happens without a saved voice', () async {

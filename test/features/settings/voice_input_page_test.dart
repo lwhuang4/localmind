@@ -33,8 +33,7 @@ Future<(ProviderContainer, SharedPreferences)> _pumpPage(
   final container = ProviderContainer(
     overrides: [
       sharedPreferencesProvider.overrideWithValue(prefs),
-      if (locales != null)
-        dictationLocalesProvider.overrideWith((ref) async => locales),
+      dictationLocalesProvider.overrideWith((ref) async => locales ?? const []),
     ],
   );
   addTearDown(container.dispose);
@@ -127,5 +126,19 @@ void main() {
       savedSettings: {'appSettings': settings.toJson()},
     );
     expect(find.text('zh-TW'), findsWidgets);
+  });
+
+  testWidgets('Mandarin is offered even when the recognizer lists none', (
+    tester,
+  ) async {
+    final (container, _) = await _pumpPage(
+      tester,
+      locales: [LocaleName('fr-FR', 'français')],
+    );
+    await tester.tap(find.byKey(const ValueKey('dictation_locale')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('中文（普通话）').last);
+    await tester.pumpAndSettle();
+    expect(container.read(settingsProvider).dictationLocale, 'zh-CN');
   });
 }

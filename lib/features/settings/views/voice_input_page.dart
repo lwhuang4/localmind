@@ -10,16 +10,33 @@ import '../data/models/app_settings.dart';
 /// Recognizer locales the phone offers for dictation.
 final dictationLocalesProvider = FutureProvider<List<LocaleName>>((ref) async {
   try {
-    return await SpeechToText().locales();
+    // Android 13+ asks the on-device recognizer, which may never answer.
+    return await SpeechToText().locales().timeout(
+      const Duration(seconds: 5),
+      onTimeout: () => const [],
+    );
   } catch (_) {
     // No plugin channel (tests, unsupported platform): only the default.
     return const [];
   }
 });
 
+/// Always offered: the phone's online recognizer takes them even when the
+/// on-device one (all Android 13+ lists) has no language pack for them.
+final _alwaysOffered = [
+  LocaleName('zh-CN', '中文（普通话）'),
+  LocaleName('en-US', 'English (US)'),
+];
+
 /// Mandarin first, then English, then the rest: the two people actually
-/// look for come to the top of the picker.
+/// look for come to the top of the picker. zh-CN and en-US are always there.
 List<LocaleName> orderDictationLocales(List<LocaleName> locales) {
+  final ids = {for (final l in locales) l.localeId.toLowerCase()};
+  locales = [
+    ...locales,
+    for (final l in _alwaysOffered)
+      if (!ids.contains(l.localeId.toLowerCase())) l,
+  ];
   int rank(LocaleName locale) {
     final id = locale.localeId.toLowerCase();
     if (id.startsWith('zh') || id.startsWith('cmn')) return 0;

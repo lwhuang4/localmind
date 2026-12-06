@@ -10,6 +10,10 @@ class SystemTtsConfiguration {
   String? _engine;
   bool _zhApplied = false;
 
+  /// The engine's own voice before a Chinese reply switched it (restored
+  /// after); null = none reported.
+  Map<String, String>? _restoreVoice;
+
   Future<void> prepare(FlutterTts tts, {required bool isAndroid}) async {
     if (!isAndroid) return;
     final selected = await tts.getDefaultEngine;
@@ -18,12 +22,16 @@ class SystemTtsConfiguration {
     // setEngine completes after native initialization and reports failures.
     await tts.setEngine(selected);
     _engine = selected;
+    // A new engine starts with its own default voice.
+    _zhApplied = false;
+    _restoreVoice = null;
   }
 
   /// PerfTrack's per-language voice rule: only a reply detected as Chinese
   /// uses the saved Chinese voice, and it never lingers onto English — the
-  /// next non-Chinese reply goes back to the engine's own default voice.
-  /// Does nothing while no Chinese voice is saved ([zhVoiceJson] empty).
+  /// next non-Chinese reply gets back the voice the engine had before (its
+  /// default voice and locale; never a forced language). Does nothing while
+  /// no Chinese voice is saved ([zhVoiceJson] empty).
   Future<void> applySpeechLanguage(
     FlutterTts tts, {
     required String text,
@@ -31,15 +39,36 @@ class SystemTtsConfiguration {
   }) async {
     final zhVoice = _decodeVoice(zhVoiceJson);
     if (zhVoice != null && TtsTextProcessor.speechLanguage(text) == 'zh-CN') {
+      if (!_zhApplied) _restoreVoice = await _defaultVoice(tts);
       await tts.setLanguage('zh-CN');
       await tts.setVoice(zhVoice);
       _zhApplied = true;
       return;
     }
     if (_zhApplied) {
-      await tts.clearVoice();
-      await tts.setLanguage('en-US');
+      final previous = _restoreVoice;
+      if (previous != null) {
+        await tts.setVoice(previous);
+      } else {
+        await tts.clearVoice();
+      }
       _zhApplied = false;
+      _restoreVoice = null;
+    }
+  }
+
+  static Future<Map<String, String>?> _defaultVoice(FlutterTts tts) async {
+    try {
+      final raw = await tts.getDefaultVoice;
+      if (raw is! Map) return null;
+      final voice = <String, String>{
+        for (final e in raw.entries)
+          if (e.key is String && e.value is String)
+            e.key as String: e.value as String,
+      };
+      return voice['name'] == null ? null : voice;
+    } catch (_) {
+      return null;
     }
   }
 
