@@ -21,6 +21,7 @@ import '../../../servers/providers/server_providers.dart';
 import '../../../stt/providers/stt_providers.dart';
 import '../../../stt/utils/stt_error_messages.dart';
 import '../../../stt/utils/dictation_text.dart';
+import '../../../stt/utils/auto_send_timer.dart';
 import '../../../tts/providers/tts_providers.dart';
 import '../../../voice_mode/providers/voice_mode_provider.dart';
 import '../../providers/chat_providers.dart';
@@ -115,6 +116,14 @@ class ChatInputBarState extends ConsumerState<ChatInputBar>
   /// Where dictated words go (text before / after the cursor when listening
   /// started); null when not dictating.
   DictationSnapshot? _dictation;
+  late final AutoSendTimer _autoSend = AutoSendTimer(
+    onSend: _autoSendNow,
+    onChanged: () {
+      if (mounted) setState(() {});
+    },
+    isBlocked: () =>
+        mounted && (widget.isStreaming || ref.read(ttsProvider).isSpeaking),
+  );
   String? _lastStreamingConversationId;
 
   @override
@@ -199,6 +208,7 @@ class ChatInputBarState extends ConsumerState<ChatInputBar>
 
   @override
   void dispose() {
+    _autoSend.dispose();
     _normalController.dispose();
     _incognitoController.dispose();
 
@@ -403,6 +413,7 @@ class ChatInputBarState extends ConsumerState<ChatInputBar>
 
     if (isListening) {
       _dictation = null;
+      _autoSend.cancel();
       await stt.stopListening();
     } else {
       await _startDictation();
@@ -422,6 +433,9 @@ class ChatInputBarState extends ConsumerState<ChatInputBar>
   }
 
   void _onSpeechResult(String words) {
+    // Speaking again resets the auto-send countdown; the next final result
+    // arms it again.
+    if (words.isNotEmpty) _autoSend.cancel();
     _insertDictation(words, isFinal: false);
   }
 
@@ -438,8 +452,13 @@ class ChatInputBarState extends ConsumerState<ChatInputBar>
       if (mounted && _dictation != null) {
         _dictation = DictationSnapshot.of(_controller.value);
       }
+      if (settings.dictationAutoSend && _controller.text.trim().isNotEmpty) {
+        _autoSend.arm(Duration(seconds: settings.dictationAutoSendSeconds));
+      }
       return;
     }
+    // A voice command handles the text itself; no auto-send countdown.
+    _autoSend.cancel();
     // The text as it was before this utterance's words went in.
     final before = TextEditingValue(
       text: dictation.base + dictation.tail,
@@ -506,9 +525,19 @@ class ChatInputBarState extends ConsumerState<ChatInputBar>
   /// overwrite what was typed (PerfTrack does the same).
   void _onUserEdit(String _) {
     setState(() {});
+    _autoSend.cancel();
     if (_dictation == null || !ref.read(sttProvider).isListening) return;
     _dictation = null;
     unawaited(ref.read(sttProvider.notifier).stopListening());
+  }
+
+  /// The countdown reached zero: send what's in the box and keep listening.
+  void _autoSendNow() {
+    if (!mounted || _controller.text.trim().isEmpty) return;
+    _handleSubmit();
+    if (_dictation != null) {
+      _dictation = DictationSnapshot.of(_controller.value);
+    }
   }
 
   Widget _buildMicButton(bool isListening, ThemeData theme) {
@@ -1139,6 +1168,20 @@ class ChatInputBarState extends ConsumerState<ChatInputBar>
           children: [
             const TurnInstructionChip(),
             const WebSearchNextChip(),
+            if (_autoSend.isArmed)
+              InkWell(
+                key: const ValueKey('auto_send_countdown'),
+                onTap: _autoSend.cancel,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 8, 14, 2),
+                  child: Text(
+                    _autoSend.blocked
+                        ? 'Auto-send waiting · tap to cancel'
+                        : 'Auto-send in ${_autoSend.secondsLeft} s · tap to cancel',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
+              ),
             if (imageNotice != null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 8, 12, 2),

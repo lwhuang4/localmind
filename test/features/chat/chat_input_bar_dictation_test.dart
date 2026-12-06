@@ -113,6 +113,7 @@ Future<TextEditingController> _pumpBar(
   bool spokenPunctuation = true,
   bool voiceCommands = true,
   bool continuous = false,
+  bool autoSend = false,
   List<String>? sent,
 }) async {
   SharedPreferences.setMockInitialValues({});
@@ -146,6 +147,9 @@ Future<TextEditingController> _pumpBar(
               // covers it). The command tests opt in where PerfTrack keeps
               // listening after a command.
               dictationContinuous: continuous,
+              // The countdown has its own tests below; the older dictation
+              // tests leave it off so no periodic timer outlives them.
+              dictationAutoSend: autoSend,
             ),
           ),
         ),
@@ -292,5 +296,69 @@ void main() {
     await tester.pump();
     expect(controller.text, 'Ok send it');
     expect(sent, isEmpty);
+  });
+
+  group('auto-send', () {
+    testWidgets('a pause sends the dictated text', (tester) async {
+      final sent = <String>[];
+      await _pumpBar(tester, autoSend: true, sent: sent);
+      await _startListening(tester);
+      _fake.say('hello there', last: true, endSession: false);
+      await tester.pump();
+      expect(find.text('Auto-send in 2 s · tap to cancel'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pump();
+      expect(sent, ['Hello there']);
+    });
+
+    testWidgets('tapping the countdown cancels it', (tester) async {
+      final sent = <String>[];
+      final controller = await _pumpBar(tester, autoSend: true, sent: sent);
+      await _startListening(tester);
+      _fake.say('hello there', last: true, endSession: false);
+      await tester.pump();
+      expect(find.text('Auto-send in 2 s · tap to cancel'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('auto_send_countdown')));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 3));
+      expect(sent, isEmpty);
+      expect(controller.text, 'Hello there');
+    });
+
+    testWidgets('speaking again resets it', (tester) async {
+      final sent = <String>[];
+      await _pumpBar(tester, autoSend: true, sent: sent);
+      await _startListening(tester);
+      _fake.say('one', last: true);
+      await tester.pump();
+      expect(find.textContaining('Auto-send'), findsOneWidget);
+      // The user keeps the mic on: start the next run (the recognizer ended
+      // with the final result, like a real Android session). Words arriving
+      // now cancel the countdown.
+      await tester.tap(find.byTooltip('Start listening'));
+      await tester.pump();
+      await tester.pump();
+      _fake.say('two');
+      await tester.pump();
+      expect(find.textContaining('Auto-send'), findsNothing);
+      // Let the package's pause timer retire the first session (it also
+      // re-sends the last words as final on a delayed timer, which re-arms
+      // the countdown), then unmount so every timer is disposed before that
+      // re-armed countdown can fire.
+      await tester.pump(const Duration(milliseconds: 6500));
+      expect(sent, isEmpty);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('off in settings: no countdown', (tester) async {
+      final sent = <String>[];
+      await _pumpBar(tester, sent: sent);
+      await _startListening(tester);
+      _fake.say('x', last: true, endSession: false);
+      await tester.pump();
+      expect(find.textContaining('Auto-send'), findsNothing);
+      await tester.pump(const Duration(seconds: 3));
+      expect(sent, isEmpty);
+    });
   });
 }
