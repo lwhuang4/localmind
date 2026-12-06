@@ -136,8 +136,8 @@ String ortLibraryName([String? override]) {
   return 'onnxruntime.dll';
 }
 
-/// A minimal ONNX Runtime session over the C API: one float32 input and one
-/// float32 output, run on the CPU.
+/// A minimal ONNX Runtime session over the C API: float32 inputs and
+/// outputs, run on the CPU.
 class OrtSession {
   OrtSession._(Pointer<Pointer<Void>> api)
     : _errorMessage = _bind<_ErrorMessageC>(api, _getErrorMessage).asFunction(),
@@ -297,50 +297,71 @@ class OrtSession {
     List<int> shape, {
     String inputName = 'input',
     String outputName = 'output',
-  }) {
+  }) => runAll(
+    {inputName: (data: input, shape: shape)},
+    [outputName],
+  )[outputName]!;
+
+  /// Runs the model on float32 [inputs] (name -> values and shape); returns
+  /// the [outputNames] float32 outputs by name.
+  Map<String, ({Float32List data, List<int> shape})> runAll(
+    Map<String, ({Float32List data, List<int> shape})> inputs,
+    List<String> outputNames,
+  ) {
     if (_session == nullptr) throw OrtException('The session is closed');
     return using((arena) {
-      final data = arena<Float>(input.length);
-      data.asTypedList(input.length).setAll(0, input);
-      final dims = arena<Int64>(shape.length);
-      for (var i = 0; i < shape.length; i++) {
-        dims[i] = shape[i];
-      }
       final out = arena<Pointer<Void>>();
-      _check(
-        _createTensor(
-          _memoryInfo,
-          data.cast(),
-          input.length * 4,
-          dims,
-          shape.length,
-          _elementFloat,
-          out,
-        ),
-      );
-      final inputValue = out.value;
-      final inputs = arena<Pointer<Void>>()..value = inputValue;
-      final inputNames = arena<Pointer<Utf8>>()
-        ..value = inputName.toNativeUtf8(allocator: arena);
-      final outputNames = arena<Pointer<Utf8>>()
-        ..value = outputName.toNativeUtf8(allocator: arena);
-      final outputs = arena<Pointer<Void>>()..value = nullptr;
+      final names = inputs.keys.toList();
+      final inNames = arena<Pointer<Utf8>>(names.length);
+      final inValues = arena<Pointer<Void>>(names.length);
+      final outNames = arena<Pointer<Utf8>>(outputNames.length);
+      final outValues = arena<Pointer<Void>>(outputNames.length);
+      for (var i = 0; i < outputNames.length; i++) {
+        outNames[i] = outputNames[i].toNativeUtf8(allocator: arena);
+        outValues[i] = nullptr;
+      }
+      for (var i = 0; i < names.length; i++) {
+        inValues[i] = nullptr;
+      }
       try {
+        for (var i = 0; i < names.length; i++) {
+          final input = inputs[names[i]]!;
+          final data = arena<Float>(input.data.length);
+          data.asTypedList(input.data.length).setAll(0, input.data);
+          final dims = arena<Int64>(input.shape.length);
+          for (var d = 0; d < input.shape.length; d++) {
+            dims[d] = input.shape[d];
+          }
+          _check(
+            _createTensor(
+              _memoryInfo,
+              data.cast(),
+              input.data.length * 4,
+              dims,
+              input.shape.length,
+              _elementFloat,
+              out,
+            ),
+          );
+          inValues[i] = out.value;
+          inNames[i] = names[i].toNativeUtf8(allocator: arena);
+        }
         _check(
           _runFn(
             _session,
             nullptr,
-            inputNames,
-            inputs,
-            1,
-            outputNames,
-            1,
-            outputs,
+            inNames,
+            inValues,
+            names.length,
+            outNames,
+            outputNames.length,
+            outValues,
           ),
         );
-        final outputValue = outputs.value;
-        try {
-          _check(_typeAndShape(outputValue, out));
+        final result = <String, ({Float32List data, List<int> shape})>{};
+        for (var o = 0; o < outputNames.length; o++) {
+          final value = outValues[o];
+          _check(_typeAndShape(value, out));
           final info = out.value;
           final List<int> outShape;
           try {
@@ -352,19 +373,23 @@ class OrtSession {
           } finally {
             _release(_releaseTensorTypeAndShapeInfo, info);
           }
-          _check(_mutableData(outputValue, out));
+          _check(_mutableData(value, out));
           final length = outShape.fold<int>(1, (a, b) => a * b);
-          return (
+          result[outputNames[o]] = (
             data: Float32List.fromList(
               out.value.cast<Float>().asTypedList(length),
             ),
             shape: outShape,
           );
-        } finally {
-          _release(_releaseValue, outputValue);
         }
+        return result;
       } finally {
-        _release(_releaseValue, inputValue);
+        for (var i = 0; i < names.length; i++) {
+          _release(_releaseValue, inValues[i]);
+        }
+        for (var o = 0; o < outputNames.length; o++) {
+          _release(_releaseValue, outValues[o]);
+        }
       }
     });
   }

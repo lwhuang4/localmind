@@ -150,6 +150,7 @@ flutter:
     - assets/images/
     - assets/sounds/
     - assets/models/
+    - assets/models/vad/
 
   shaders:
     - assets/shaders/orb.frag
