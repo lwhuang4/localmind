@@ -27,6 +27,7 @@ import '../../servers/providers/server_providers.dart';
 import '../data/models/app_settings.dart';
 import 'data_backup_actions.dart';
 import 'tool_approvals_page.dart';
+import 'voice_input_page.dart';
 
 /// Settings on one page: search and section chips up top, then compact
 /// grouped lists. The chat options people change least live one level down
@@ -269,6 +270,14 @@ class _SettingsViewsState extends ConsumerState<SettingsViews> {
           icon: HugeIcons.strokeRoundedVoice,
           label: l10n.manage_tts_models,
           onPressed: () => context.push(AppRoutes.ttsModels),
+        ),
+        _SectionActionButton(
+          icon: HugeIcons.strokeRoundedMic01,
+          label: l10n.voice_input_settings,
+          keywords: VoiceInputPage.searchTerms(l10n),
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const VoiceInputPage()),
+          ),
         ),
       ],
     );

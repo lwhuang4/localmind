@@ -3986,5 +3986,22 @@
   "app_update_ready": "An update has been downloaded. Restart LocalMind to install it.",
   "@app_update_ready": {"description": "Snackbar shown when a Google Play update finished downloading in the background"},
   "app_update_restart": "Restart",
-  "@app_update_restart": {"description": "Snackbar action that restarts the app to install a downloaded update"}
+  "@app_update_restart": {"description": "Snackbar action that restarts the app to install a downloaded update"},
+  "voice_input_settings": "Dictation and hands-free",
+  "voice_input_settings_desc": "How the mic button types for you",
+  "dictation_spoken_punctuation": "Spoken punctuation",
+  "dictation_spoken_punctuation_desc": "Say \"comma\", \"period\", \"question mark\" or \"new line\"",
+  "dictation_continuous": "Keep listening",
+  "dictation_continuous_desc": "Dictation goes on after a pause, until 2 minutes of quiet",
+  "dictation_voice_commands": "Voice commands",
+  "dictation_voice_commands_desc": "End with \"send it\", \"stop listening\" or \"clear everything\"",
+  "dictation_auto_send": "Send after a pause",
+  "dictation_auto_send_desc": "Sends what you dictated after a short pause; tap the countdown to cancel",
+  "dictation_auto_send_seconds": "Pause before sending",
+  "dictation_seconds": "{seconds} s",
+  "@dictation_seconds": {
+    "placeholders": {
+      "seconds": {"type": "int"}
+    }
+  }
 }

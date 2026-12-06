@@ -4245,4 +4245,46 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get app_update_restart => 'Reiniciar';
+
+  @override
+  String get voice_input_settings => 'Dictation and hands-free';
+
+  @override
+  String get voice_input_settings_desc => 'How the mic button types for you';
+
+  @override
+  String get dictation_spoken_punctuation => 'Spoken punctuation';
+
+  @override
+  String get dictation_spoken_punctuation_desc =>
+      'Say \"comma\", \"period\", \"question mark\" or \"new line\"';
+
+  @override
+  String get dictation_continuous => 'Keep listening';
+
+  @override
+  String get dictation_continuous_desc =>
+      'Dictation goes on after a pause, until 2 minutes of quiet';
+
+  @override
+  String get dictation_voice_commands => 'Voice commands';
+
+  @override
+  String get dictation_voice_commands_desc =>
+      'End with \"send it\", \"stop listening\" or \"clear everything\"';
+
+  @override
+  String get dictation_auto_send => 'Send after a pause';
+
+  @override
+  String get dictation_auto_send_desc =>
+      'Sends what you dictated after a short pause; tap the countdown to cancel';
+
+  @override
+  String get dictation_auto_send_seconds => 'Pause before sending';
+
+  @override
+  String dictation_seconds(int seconds) {
+    return '$seconds s';
+  }
 }

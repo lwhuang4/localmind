@@ -7568,6 +7568,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Restart'**
   String get app_update_restart;
+
+  /// No description provided for @voice_input_settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Dictation and hands-free'**
+  String get voice_input_settings;
+
+  /// No description provided for @voice_input_settings_desc.
+  ///
+  /// In en, this message translates to:
+  /// **'How the mic button types for you'**
+  String get voice_input_settings_desc;
+
+  /// No description provided for @dictation_spoken_punctuation.
+  ///
+  /// In en, this message translates to:
+  /// **'Spoken punctuation'**
+  String get dictation_spoken_punctuation;
+
+  /// No description provided for @dictation_spoken_punctuation_desc.
+  ///
+  /// In en, this message translates to:
+  /// **'Say \"comma\", \"period\", \"question mark\" or \"new line\"'**
+  String get dictation_spoken_punctuation_desc;
+
+  /// No description provided for @dictation_continuous.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep listening'**
+  String get dictation_continuous;
+
+  /// No description provided for @dictation_continuous_desc.
+  ///
+  /// In en, this message translates to:
+  /// **'Dictation goes on after a pause, until 2 minutes of quiet'**
+  String get dictation_continuous_desc;
+
+  /// No description provided for @dictation_voice_commands.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice commands'**
+  String get dictation_voice_commands;
+
+  /// No description provided for @dictation_voice_commands_desc.
+  ///
+  /// In en, this message translates to:
+  /// **'End with \"send it\", \"stop listening\" or \"clear everything\"'**
+  String get dictation_voice_commands_desc;
+
+  /// No description provided for @dictation_auto_send.
+  ///
+  /// In en, this message translates to:
+  /// **'Send after a pause'**
+  String get dictation_auto_send;
+
+  /// No description provided for @dictation_auto_send_desc.
+  ///
+  /// In en, this message translates to:
+  /// **'Sends what you dictated after a short pause; tap the countdown to cancel'**
+  String get dictation_auto_send_desc;
+
+  /// No description provided for @dictation_auto_send_seconds.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause before sending'**
+  String get dictation_auto_send_seconds;
+
+  /// No description provided for @dictation_seconds.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds} s'**
+  String dictation_seconds(int seconds);
 }
 
 class _AppLocalizationsDelegate

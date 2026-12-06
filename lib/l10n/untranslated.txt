@@ -182,7 +182,19 @@
     "tool_approvals_desc",
     "tool_approvals_empty",
     "tool_approvals_reset",
-    "tool_approvals_remove"
+    "tool_approvals_remove",
+    "voice_input_settings",
+    "voice_input_settings_desc",
+    "dictation_spoken_punctuation",
+    "dictation_spoken_punctuation_desc",
+    "dictation_continuous",
+    "dictation_continuous_desc",
+    "dictation_voice_commands",
+    "dictation_voice_commands_desc",
+    "dictation_auto_send",
+    "dictation_auto_send_desc",
+    "dictation_auto_send_seconds",
+    "dictation_seconds"
   ],
 
   "bn": [
@@ -372,7 +384,19 @@
     "tool_approvals_desc",
     "tool_approvals_empty",
     "tool_approvals_reset",
-    "tool_approvals_remove"
+    "tool_approvals_remove",
+    "voice_input_settings",
+    "voice_input_settings_desc",
+    "dictation_spoken_punctuation",
+    "dictation_spoken_punctuation_desc",
+    "dictation_continuous",
+    "dictation_continuous_desc",
+    "dictation_voice_commands",
+    "dictation_voice_commands_desc",
+    "dictation_auto_send",
+    "dictation_auto_send_desc",
+    "dictation_auto_send_seconds",
+    "dictation_seconds"
   ],
 
   "de": [
@@ -562,7 +586,19 @@
     "tool_approvals_desc",
     "tool_approvals_empty",
     "tool_approvals_reset",
-    "tool_approvals_remove"
+    "tool_approvals_remove",
+    "voice_input_settings",
+    "voice_input_settings_desc",
+    "dictation_spoken_punctuation",
+    "dictation_spoken_punctuation_desc",
+    "dictation_continuous",
+    "dictation_continuous_desc",
+    "dictation_voice_commands",
+    "dictation_voice_commands_desc",
+    "dictation_auto_send",
+    "dictation_auto_send_desc",
+    "dictation_auto_send_seconds",
+    "dictation_seconds"
   ],
 
   "es": [
@@ -752,7 +788,19 @@
     "tool_approvals_desc",
     "tool_approvals_empty",
     "tool_approvals_reset",
-    "tool_approvals_remove"
+    "tool_approvals_remove",
+    "voice_input_settings",
+    "voice_input_settings_desc",
+    "dictation_spoken_punctuation",
+    "dictation_spoken_punctuation_desc",
+    "dictation_continuous",
+    "dictation_continuous_desc",
+    "dictation_voice_commands",
+    "dictation_voice_commands_desc",
+    "dictation_auto_send",
+    "dictation_auto_send_desc",
+    "dictation_auto_send_seconds",
+    "dictation_seconds"
   ],
 
   "fr": [
@@ -942,7 +990,19 @@
     "tool_approvals_desc",
     "tool_approvals_empty",
     "tool_approvals_reset",
-    "tool_approvals_remove"
+    "tool_approvals_remove",
+    "voice_input_settings",
+    "voice_input_settings_desc",
+    "dictation_spoken_punctuation",
+    "dictation_spoken_punctuation_desc",
+    "dictation_continuous",
+    "dictation_continuous_desc",
+    "dictation_voice_commands",
+    "dictation_voice_commands_desc",
+    "dictation_auto_send",
+    "dictation_auto_send_desc",
+    "dictation_auto_send_seconds",
+    "dictation_seconds"
   ],
 
   "hi": [
@@ -1132,7 +1192,19 @@
     "tool_approvals_desc",
     "tool_approvals_empty",
     "tool_approvals_reset",
-    "tool_approvals_remove"
+    "tool_approvals_remove",
+    "voice_input_settings",
+    "voice_input_settings_desc",
+    "dictation_spoken_punctuation",
+    "dictation_spoken_punctuation_desc",
+    "dictation_continuous",
+    "dictation_continuous_desc",
+    "dictation_voice_commands",
+    "dictation_voice_commands_desc",
+    "dictation_auto_send",
+    "dictation_auto_send_desc",
+    "dictation_auto_send_seconds",
+    "dictation_seconds"
   ],
 
   "it": [
@@ -1322,7 +1394,19 @@
     "tool_approvals_desc",
     "tool_approvals_empty",
     "tool_approvals_reset",
-    "tool_approvals_remove"
+    "tool_approvals_remove",
+    "voice_input_settings",
+    "voice_input_settings_desc",
+    "dictation_spoken_punctuation",
+    "dictation_spoken_punctuation_desc",
+    "dictation_continuous",
+    "dictation_continuous_desc",
+    "dictation_voice_commands",
+    "dictation_voice_commands_desc",
+    "dictation_auto_send",
+    "dictation_auto_send_desc",
+    "dictation_auto_send_seconds",
+    "dictation_seconds"
   ],
 
   "ja": [
@@ -1512,7 +1596,19 @@
     "tool_approvals_desc",
     "tool_approvals_empty",
     "tool_approvals_reset",
-    "tool_approvals_remove"
+    "tool_approvals_remove",
+    "voice_input_settings",
+    "voice_input_settings_desc",
+    "dictation_spoken_punctuation",
+    "dictation_spoken_punctuation_desc",
+    "dictation_continuous",
+    "dictation_continuous_desc",
+    "dictation_voice_commands",
+    "dictation_voice_commands_desc",
+    "dictation_auto_send",
+    "dictation_auto_send_desc",
+    "dictation_auto_send_seconds",
+    "dictation_seconds"
   ],
 
   "ko": [
@@ -1688,7 +1784,19 @@
     "tool_approvals_desc",
     "tool_approvals_empty",
     "tool_approvals_reset",
-    "tool_approvals_remove"
+    "tool_approvals_remove",
+    "voice_input_settings",
+    "voice_input_settings_desc",
+    "dictation_spoken_punctuation",
+    "dictation_spoken_punctuation_desc",
+    "dictation_continuous",
+    "dictation_continuous_desc",
+    "dictation_voice_commands",
+    "dictation_voice_commands_desc",
+    "dictation_auto_send",
+    "dictation_auto_send_desc",
+    "dictation_auto_send_seconds",
+    "dictation_seconds"
   ],
 
   "pl": [
@@ -1734,7 +1842,19 @@
     "tool_approvals_desc",
     "tool_approvals_empty",
     "tool_approvals_reset",
-    "tool_approvals_remove"
+    "tool_approvals_remove",
+    "voice_input_settings",
+    "voice_input_settings_desc",
+    "dictation_spoken_punctuation",
+    "dictation_spoken_punctuation_desc",
+    "dictation_continuous",
+    "dictation_continuous_desc",
+    "dictation_voice_commands",
+    "dictation_voice_commands_desc",
+    "dictation_auto_send",
+    "dictation_auto_send_desc",
+    "dictation_auto_send_seconds",
+    "dictation_seconds"
   ],
 
   "pt": [
@@ -1910,7 +2030,19 @@
     "tool_approvals_desc",
     "tool_approvals_empty",
     "tool_approvals_reset",
-    "tool_approvals_remove"
+    "tool_approvals_remove",
+    "voice_input_settings",
+    "voice_input_settings_desc",
+    "dictation_spoken_punctuation",
+    "dictation_spoken_punctuation_desc",
+    "dictation_continuous",
+    "dictation_continuous_desc",
+    "dictation_voice_commands",
+    "dictation_voice_commands_desc",
+    "dictation_auto_send",
+    "dictation_auto_send_desc",
+    "dictation_auto_send_seconds",
+    "dictation_seconds"
   ],
 
   "ro": [
@@ -1956,7 +2088,19 @@
     "tool_approvals_desc",
     "tool_approvals_empty",
     "tool_approvals_reset",
-    "tool_approvals_remove"
+    "tool_approvals_remove",
+    "voice_input_settings",
+    "voice_input_settings_desc",
+    "dictation_spoken_punctuation",
+    "dictation_spoken_punctuation_desc",
+    "dictation_continuous",
+    "dictation_continuous_desc",
+    "dictation_voice_commands",
+    "dictation_voice_commands_desc",
+    "dictation_auto_send",
+    "dictation_auto_send_desc",
+    "dictation_auto_send_seconds",
+    "dictation_seconds"
   ],
 
   "ru": [
@@ -2146,7 +2290,19 @@
     "tool_approvals_desc",
     "tool_approvals_empty",
     "tool_approvals_reset",
-    "tool_approvals_remove"
+    "tool_approvals_remove",
+    "voice_input_settings",
+    "voice_input_settings_desc",
+    "dictation_spoken_punctuation",
+    "dictation_spoken_punctuation_desc",
+    "dictation_continuous",
+    "dictation_continuous_desc",
+    "dictation_voice_commands",
+    "dictation_voice_commands_desc",
+    "dictation_auto_send",
+    "dictation_auto_send_desc",
+    "dictation_auto_send_seconds",
+    "dictation_seconds"
   ],
 
   "tr": [
@@ -2336,7 +2492,19 @@
     "tool_approvals_desc",
     "tool_approvals_empty",
     "tool_approvals_reset",
-    "tool_approvals_remove"
+    "tool_approvals_remove",
+    "voice_input_settings",
+    "voice_input_settings_desc",
+    "dictation_spoken_punctuation",
+    "dictation_spoken_punctuation_desc",
+    "dictation_continuous",
+    "dictation_continuous_desc",
+    "dictation_voice_commands",
+    "dictation_voice_commands_desc",
+    "dictation_auto_send",
+    "dictation_auto_send_desc",
+    "dictation_auto_send_seconds",
+    "dictation_seconds"
   ],
 
   "vi": [
@@ -2382,7 +2550,19 @@
     "tool_approvals_desc",
     "tool_approvals_empty",
     "tool_approvals_reset",
-    "tool_approvals_remove"
+    "tool_approvals_remove",
+    "voice_input_settings",
+    "voice_input_settings_desc",
+    "dictation_spoken_punctuation",
+    "dictation_spoken_punctuation_desc",
+    "dictation_continuous",
+    "dictation_continuous_desc",
+    "dictation_voice_commands",
+    "dictation_voice_commands_desc",
+    "dictation_auto_send",
+    "dictation_auto_send_desc",
+    "dictation_auto_send_seconds",
+    "dictation_seconds"
   ],
 
   "zh": [
@@ -2572,7 +2752,19 @@
     "tool_approvals_desc",
     "tool_approvals_empty",
     "tool_approvals_reset",
-    "tool_approvals_remove"
+    "tool_approvals_remove",
+    "voice_input_settings",
+    "voice_input_settings_desc",
+    "dictation_spoken_punctuation",
+    "dictation_spoken_punctuation_desc",
+    "dictation_continuous",
+    "dictation_continuous_desc",
+    "dictation_voice_commands",
+    "dictation_voice_commands_desc",
+    "dictation_auto_send",
+    "dictation_auto_send_desc",
+    "dictation_auto_send_seconds",
+    "dictation_seconds"
   ],
 
   "zh_TW": [
@@ -2762,6 +2954,18 @@
     "tool_approvals_desc",
     "tool_approvals_empty",
     "tool_approvals_reset",
-    "tool_approvals_remove"
+    "tool_approvals_remove",
+    "voice_input_settings",
+    "voice_input_settings_desc",
+    "dictation_spoken_punctuation",
+    "dictation_spoken_punctuation_desc",
+    "dictation_continuous",
+    "dictation_continuous_desc",
+    "dictation_voice_commands",
+    "dictation_voice_commands_desc",
+    "dictation_auto_send",
+    "dictation_auto_send_desc",
+    "dictation_auto_send_seconds",
+    "dictation_seconds"
   ]
 }
