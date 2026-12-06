@@ -4307,4 +4307,8 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get tts_voice_engine_default => 'Engine default';
+
+  @override
+  String get stt_error_whisper_model =>
+      'Download the Whisper model in Settings > Dictation and hands-free, or choose the phone\'s recognizer';
 }

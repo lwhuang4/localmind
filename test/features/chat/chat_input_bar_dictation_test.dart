@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -14,6 +16,10 @@ import 'package:localmind/features/servers/data/models/server.dart';
 import 'package:localmind/features/servers/providers/server_providers.dart';
 import 'package:localmind/features/settings/data/models/app_settings.dart';
 import 'package:localmind/features/stt/providers/stt_providers.dart';
+import 'package:localmind/features/stt/talk_over/talk_over.dart';
+import 'package:localmind/features/stt/talk_over/talk_over_detector.dart';
+import 'package:localmind/features/stt/utils/stt_error_messages.dart';
+import 'package:localmind/features/stt/whisper/whisper_models.dart';
 import 'package:localmind/features/tts/providers/tts_providers.dart';
 import 'package:localmind/l10n/app_localizations.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
@@ -82,8 +88,44 @@ class _StubServersNotifier extends ServersNotifier {
 }
 
 class _StubTtsNotifier extends TtsNotifier {
+  int stops = 0;
+
   @override
   TtsState build() => const TtsState();
+
+  /// A reading starts or ends.
+  void reading(bool on) => state = state.copyWith(isSpeaking: on);
+
+  @override
+  Future<void> stop() async {
+    stops++;
+    state = state.copyWith(isSpeaking: false);
+  }
+}
+
+/// The talk-over microphone: frames the test pushes, the engines it opened.
+class _FakeTalkOverMic {
+  final frames = StreamController<Int16List>.broadcast();
+  final opened = <TalkOverEngine>[];
+
+  TalkOver make(void Function() onBargeIn) => TalkOver(
+    onBargeIn: onBargeIn,
+    startDelay: Duration.zero,
+    loadProb: () async =>
+        (_) => 1.0,
+    frames: (engine, onStart) {
+      opened.add(engine);
+      scheduleMicrotask(() => onStart(true, false));
+      return frames.stream;
+    },
+  );
+
+  /// [ms] of 20 ms frames at amplitude [amp].
+  void push(int ms, int amp) {
+    for (var i = 0; i < ms ~/ 20; i++) {
+      frames.add(Int16List.fromList(List.filled(320, amp)));
+    }
+  }
 }
 
 class _Settings extends SettingsNotifier {
@@ -114,6 +156,9 @@ Future<TextEditingController> _pumpBar(
   bool voiceCommands = true,
   bool continuous = false,
   bool autoSend = false,
+  String talkOverMode = 'auto',
+  String dictationEngine = 'auto',
+  _FakeTalkOverMic? talkOverMic,
   List<String>? sent,
 }) async {
   SharedPreferences.setMockInitialValues({});
@@ -122,6 +167,9 @@ Future<TextEditingController> _pumpBar(
     ProviderScope(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
+        whisperModelPathProvider.overrideWithValue((_) async => null),
+        if (talkOverMic != null)
+          talkOverFactoryProvider.overrideWithValue(talkOverMic.make),
         chatProvider.overrideWith(_StubChatNotifier.new),
         activeServerProvider.overrideWith(_StubActiveServerNotifier.new),
         serversProvider.overrideWith(_StubServersNotifier.new),
@@ -150,6 +198,8 @@ Future<TextEditingController> _pumpBar(
               // The countdown has its own tests below; the older dictation
               // tests leave it off so no periodic timer outlives them.
               dictationAutoSend: autoSend,
+              talkOverMode: talkOverMode,
+              dictationEngine: dictationEngine,
             ),
           ),
         ),
@@ -360,5 +410,81 @@ void main() {
       await tester.pump(const Duration(seconds: 3));
       expect(sent, isEmpty);
     });
+  });
+
+  group('talk-over', () {
+    _StubTtsNotifier tts(WidgetTester tester) =>
+        ProviderScope.containerOf(
+              tester.element(find.byType(ChatInputBar)),
+            ).read(ttsProvider.notifier)
+            as _StubTtsNotifier;
+
+    testWidgets('talking over a reading stops it and dictates', (tester) async {
+      final mic = _FakeTalkOverMic();
+      await _pumpBar(tester, talkOverMic: mic);
+      await _startListening(tester);
+      expect(_fake.listens, 1);
+
+      tts(tester).reading(true);
+      await tester.pump();
+      await tester.pump();
+      expect(mic.opened, [TalkOverEngine.builtIn]);
+
+      mic.push(600, 300); // the reading's echo, ~50 dB
+      await tester.pump();
+      expect(tts(tester).stops, 0);
+      mic.push(600, 18000); // the user, ~85 dB
+      await tester.pump();
+      await tester.pump();
+      expect(tts(tester).stops, 1);
+      expect(_fake.listens, 2);
+    });
+
+    testWidgets('off: a reading only pauses dictation', (tester) async {
+      final mic = _FakeTalkOverMic();
+      await _pumpBar(tester, talkOverMode: 'off', talkOverMic: mic);
+      await _startListening(tester);
+      tts(tester).reading(true);
+      await tester.pump();
+      await tester.pump();
+      expect(mic.opened, isEmpty);
+    });
+
+    testWidgets('auto: no talk-over when not dictating', (tester) async {
+      final mic = _FakeTalkOverMic();
+      await _pumpBar(tester, talkOverMic: mic);
+      tts(tester).reading(true);
+      await tester.pump();
+      await tester.pump();
+      expect(mic.opened, isEmpty);
+    });
+
+    testWidgets('on: talk-over without dictation, the mic closes after', (
+      tester,
+    ) async {
+      final mic = _FakeTalkOverMic();
+      await _pumpBar(tester, talkOverMode: 'on', talkOverMic: mic);
+      tts(tester).reading(true);
+      await tester.pump();
+      await tester.pump();
+      expect(mic.opened, hasLength(1));
+      expect(mic.frames.hasListener, isTrue);
+      tts(tester).reading(false);
+      await tester.pump();
+      expect(mic.frames.hasListener, isFalse);
+      await tester.pump(const Duration(seconds: 1));
+    });
+  });
+
+  testWidgets('Whisper chosen but its model missing: an error, no listening', (
+    tester,
+  ) async {
+    await _pumpBar(tester, dictationEngine: 'whisper');
+    await _startListening(tester);
+    expect(_fake.listens, 0);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(ChatInputBar)),
+    );
+    expect(container.read(sttProvider).error, whisperModelMissingCode);
   });
 }

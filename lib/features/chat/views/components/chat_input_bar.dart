@@ -22,6 +22,11 @@ import '../../../stt/providers/stt_providers.dart';
 import '../../../stt/utils/stt_error_messages.dart';
 import '../../../stt/utils/dictation_text.dart';
 import '../../../stt/utils/dictation_reading_guard.dart';
+import '../../../stt/providers/wake_word_provider.dart';
+import '../../../stt/talk_over/talk_over.dart';
+import '../../../stt/talk_over/talk_over_detector.dart';
+import '../../../stt/whisper/text_fix.dart';
+import '../../../stt/whisper/whisper_models.dart';
 import '../../../stt/utils/auto_send_timer.dart';
 import '../../../tts/providers/tts_providers.dart';
 import '../../../voice_mode/providers/voice_mode_provider.dart';
@@ -137,11 +142,13 @@ class ChatInputBarState extends ConsumerState<ChatInputBar>
       unawaited(_startDictation());
     },
   );
+  late final TalkOver _talkOver;
   String? _lastStreamingConversationId;
 
   @override
   void initState() {
     super.initState();
+    _talkOver = ref.read(talkOverFactoryProvider)(_onBargeIn);
 
     if (ref.read(isStreamingProvider)) {
       _lastStreamingConversationId = ref.read(
@@ -223,6 +230,7 @@ class ChatInputBarState extends ConsumerState<ChatInputBar>
   void dispose() {
     _autoSend.dispose();
     _readingGuard.dispose();
+    _talkOver.stop();
     _normalController.dispose();
     _incognitoController.dispose();
 
@@ -435,15 +443,63 @@ class ChatInputBarState extends ConsumerState<ChatInputBar>
     }
   }
 
+  /// Talk-over (PerfTrack): while the app reads aloud, listen for the user
+  /// talking over it.
+  void _onReadingChanged(bool speaking) {
+    if (!speaking) {
+      _talkOver.stop();
+      return;
+    }
+    final voice = ref.read(voiceModeProvider);
+    final wanted = talkOverWanted(
+      ref.read(settingsProvider).talkOverMode,
+      dictating: _readingGuard.pausedForReading,
+      voiceMode: voice.isActive || voice.phase != VoiceModePhase.idle,
+    );
+    if (!wanted) return;
+    unawaited(
+      _talkOver.start(
+        () => ref.read(ttsProvider.notifier).aec3Reading
+            ? TalkOverEngine.aec3
+            : TalkOverEngine.builtIn,
+      ),
+    );
+  }
+
+  /// The user talked over the reading: stop it and dictate at once.
+  void _onBargeIn() {
+    if (!mounted) return;
+    _readingGuard.cancel();
+    unawaited(() async {
+      await ref.read(ttsProvider.notifier).stop();
+      if (!mounted || ref.read(sttProvider).isListening) return;
+      await _startDictation();
+    }());
+  }
+
   /// Starts listening; words go where the cursor is now.
   Future<void> _startDictation() async {
+    final settings = ref.read(settingsProvider);
+    final whisperPath = await ref.read(whisperModelPathProvider)(settings);
+    if (!mounted) return;
+    if (whisperPath == null && settings.dictationEngine == 'whisper') {
+      ref.read(sttProvider.notifier).reportError(whisperModelMissingCode);
+      return;
+    }
     _dictation = DictationSnapshot.of(_controller.value);
     await ref
         .read(sttProvider.notifier)
         .startListening(
           onResult: _onSpeechResult,
           onFinal: _onSpeechFinal,
-          continuous: ref.read(settingsProvider).dictationContinuous,
+          continuous: settings.dictationContinuous,
+          whisper: whisperPath == null
+              ? null
+              : whisperOptionsFor(
+                  settings,
+                  whisperPath,
+                  continuous: settings.dictationContinuous,
+                ),
         );
   }
 
@@ -467,7 +523,9 @@ class ChatInputBarState extends ConsumerState<ChatInputBar>
       if (mounted && _dictation != null) {
         _dictation = DictationSnapshot.of(_controller.value);
       }
-      if (settings.dictationAutoSend && _controller.text.trim().isNotEmpty) {
+      if (settings.dictationAutoSend &&
+          _controller.text.trim().isNotEmpty &&
+          !TextFix.quietUnsafePhrase(_controller.text)) {
         _autoSend.arm(Duration(seconds: settings.dictationAutoSendSeconds));
       }
       return;
@@ -1058,8 +1116,16 @@ class ChatInputBarState extends ConsumerState<ChatInputBar>
       }
     });
 
+    // The wake word listens while the chat is shown; it asks for dictation.
+    ref.watch(wakeWordProvider);
+    ref.listen<int>(dictationRequestProvider, (_, _) {
+      if (!mounted || ref.read(sttProvider).isListening) return;
+      _readingGuard.cancel();
+      unawaited(_startDictation());
+    });
     ref.listen<bool>(ttsProvider.select((s) => s.isSpeaking), (_, speaking) {
       _readingGuard.onSpeakingChanged(speaking);
+      _onReadingChanged(speaking);
     });
     ref.listen<String?>(sttProvider.select((s) => s.error), (previous, next) {
       if (next != null && mounted) {

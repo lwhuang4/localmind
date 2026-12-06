@@ -7676,6 +7676,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Engine default'**
   String get tts_voice_engine_default;
+
+  /// No description provided for @stt_error_whisper_model.
+  ///
+  /// In en, this message translates to:
+  /// **'Download the Whisper model in Settings > Dictation and hands-free, or choose the phone\'s recognizer'**
+  String get stt_error_whisper_model;
 }
 
 class _AppLocalizationsDelegate

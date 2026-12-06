@@ -3,6 +3,9 @@ import '../../../l10n/app_localizations.dart';
 /// Reported when the device has no speech recognition service at all.
 const sttUnavailableCode = 'stt_unavailable';
 
+/// Whisper on phone is chosen but its model isn't downloaded.
+const whisperModelMissingCode = 'whisper_model_missing';
+
 /// Whether [error] means the recognizer ran but heard nothing usable.
 bool isNoSpeechSttError(String? error) =>
     error == 'error_no_match' || error == 'error_speech_timeout';
@@ -14,6 +17,8 @@ String sttErrorMessage(AppLocalizations? l10n, String error) {
   switch (error) {
     case sttUnavailableCode:
       return l10n.stt_error_unavailable;
+    case whisperModelMissingCode:
+      return l10n.stt_error_whisper_model;
     case 'error_no_match':
       return l10n.stt_error_no_match;
     case 'error_speech_timeout':
