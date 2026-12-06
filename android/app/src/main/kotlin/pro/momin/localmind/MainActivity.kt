@@ -18,6 +18,7 @@ import android.util.Log
 import android.view.WindowInsets
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : AudioServiceActivity() {
@@ -26,6 +27,12 @@ class MainActivity : AudioServiceActivity() {
     private val MEMORY_CHANNEL = "localmind/device_memory"
     private val ASSISTANT_CHANNEL = "localmind/android_assistant"
     private val GALLERY_CHANNEL = "localmind/gallery"
+    private val MIC_PCM_CHANNEL = "localmind/mic_pcm"
+    private val AEC3_SPEAKER_CHANNEL = "localmind/aec3_speaker"
+    private var micPcm: MicPcm? = null
+    private var aec3Speaker: Aec3Speaker? = null
+    private val WHISPER_CHANNEL = "localmind/whisper"
+    private var whisper: WhisperNative? = null
 
     private var assistantChannel: MethodChannel? = null
     private var pendingAssistantInvocation = false
@@ -63,6 +70,9 @@ class MainActivity : AudioServiceActivity() {
     }
 
     override fun onDestroy() {
+        micPcm?.stop()
+        aec3Speaker?.dispose()
+        whisper?.dispose()
         assistantChannel?.setMethodCallHandler(null)
         assistantChannel = null
         super.onDestroy()
@@ -199,6 +209,17 @@ class MainActivity : AudioServiceActivity() {
                 }
                 else -> result.notImplemented()
             }
+        }
+
+        micPcm = MicPcm(appContext).also {
+            EventChannel(flutterEngine.dartExecutor.binaryMessenger, MIC_PCM_CHANNEL).setStreamHandler(it)
+        }
+        whisper = WhisperNative().also {
+            MethodChannel(flutterEngine.dartExecutor.binaryMessenger, WHISPER_CHANNEL).setMethodCallHandler(it)
+        }
+        aec3Speaker = Aec3Speaker(appContext).also {
+            MethodChannel(flutterEngine.dartExecutor.binaryMessenger, AEC3_SPEAKER_CHANNEL).setMethodCallHandler(it)
+            EventChannel(flutterEngine.dartExecutor.binaryMessenger, "$AEC3_SPEAKER_CHANNEL/events").setStreamHandler(it)
         }
 
         assistantChannel = MethodChannel(
