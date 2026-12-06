@@ -2,6 +2,7 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:localmind/features/tts/utils/tts_reading.dart';
+import 'package:localmind/features/tts/utils/tts_text_processor.dart';
 
 void main() {
   group('TtsReadingMap', () {
@@ -143,5 +144,22 @@ void main() {
         5,
       );
     });
+  });
+
+  test('Chinese and mixed replies (t93): the spoken position finds its '
+      'sentence through full-width punctuation and markdown', () {
+    const content = '今天天气很好。We go to the **park** today！\n\n- 明天下雨吗？要带伞。';
+    final spoken = TtsTextProcessor.process(content, stripMarkdown: true);
+    final map = TtsReadingMap.build(content: content, spoken: spoken);
+    String at(String inSpoken) {
+      final part = map.partForSpokenOffset(spoken, spoken.indexOf(inSpoken))!;
+      return content.substring(part.sourceStart, part.sourceEnd).trim();
+    }
+
+    expect(map.parts, hasLength(4));
+    expect(at('天气'), '今天天气很好。');
+    expect(at('park'), 'We go to the **park** today！');
+    expect(at('下雨'), '- 明天下雨吗？');
+    expect(at('带伞'), '要带伞。');
   });
 }

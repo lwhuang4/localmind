@@ -128,6 +128,27 @@ void main() {
     expect(mic.hasListener, isFalse);
   });
 
+  test('not while dictation is held for a reply or a reading (t93): the '
+      'reading ends and dictation, not the wake word, takes the mic', () async {
+    c = make();
+    await c.read(wakeVocabProvider.future);
+    await settle();
+    expect(mic.hasListener, isTrue);
+    c.read(dictationHoldProvider.notifier).set(true);
+    await settle();
+    expect(mic.hasListener, isFalse);
+    expect(c.read(wakeWordProvider).reason, WakeWordReason.dictating);
+    (c.read(ttsProvider.notifier) as _Tts).reading(true);
+    await settle();
+    (c.read(ttsProvider.notifier) as _Tts).reading(false);
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+    await settle();
+    expect(mic.hasListener, isFalse);
+    c.read(dictationHoldProvider.notifier).set(false);
+    await settle();
+    expect(mic.hasListener, isTrue);
+  });
+
   test('off, or a phrase that fails the check: no microphone', () async {
     c = make(enabled: false);
     await c.read(wakeVocabProvider.future);

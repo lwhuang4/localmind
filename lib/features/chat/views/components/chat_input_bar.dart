@@ -9,6 +9,7 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:localmind/features/chat/views/components/token_usage_indicator.dart';
 import 'prompt_processing_indicator.dart';
 
+import '../../../../core/logger/app_logger.dart';
 import '../../../../core/models/enums.dart';
 import '../../../../core/providers/app_providers.dart';
 import '../../../../core/services/app_haptics.dart';
@@ -133,17 +134,74 @@ class ChatInputBarState extends ConsumerState<ChatInputBar>
         mounted && (widget.isStreaming || ref.read(ttsProvider).isSpeaking),
   );
   late final DictationReadingGuard _readingGuard = DictationReadingGuard(
+    // Held for a reply counts: sending closed the mic, the reading must
+    // still pause dictation (talk-over listens) and bring it back after.
     isDictating: () =>
-        mounted && _dictation != null && ref.read(sttProvider).isListening,
+        mounted &&
+        _dictation != null &&
+        (ref.read(sttProvider).isListening || _heldForReply),
     pause: () {
+      Log.info('Dictation: paused while the reply is read');
       _autoSend.cancel();
-      unawaited(ref.read(sttProvider.notifier).stopListening());
+      if (ref.read(sttProvider).isListening) {
+        unawaited(ref.read(sttProvider.notifier).stopListening());
+      }
+      _publishHold();
     },
     resume: () {
-      if (!mounted || ref.read(sttProvider).isListening) return;
-      unawaited(_startDictation());
+      if (!mounted) return;
+      Log.info('Dictation: back after the reading');
+      if (ref.read(sttProvider).isListening) {
+        _releaseHold();
+        return;
+      }
+      unawaited(_resumeDictation());
     },
   );
+
+  /// t93: a send while dictating closes the mic (ChatNotifier stops it while
+  /// the model answers); dictation comes back when the reply and its
+  /// reading are over, however long they take.
+  bool _heldForReply = false;
+  late final DictationHold _hold = ref.read(dictationHoldProvider.notifier);
+
+  /// Tells the wake word the mic is only closed for now.
+  void _publishHold() {
+    if (!mounted) return;
+    _hold.set(
+      _dictation != null && (_heldForReply || _readingGuard.pausedForReading),
+    );
+  }
+
+  void _releaseHold() {
+    _heldForReply = false;
+    _noReplyTimer?.cancel();
+    _noReplyTimer = null;
+    _publishHold();
+  }
+
+  /// When the last message was sent while dictating, and the safety check
+  /// for a send that starts no reply.
+  DateTime? _sentWhileDictatingAt;
+  Timer? _noReplyTimer;
+
+  /// The mic closed: right after a send while dictating, that's the send
+  /// (ChatNotifier), so dictation is held for the reply.
+  void _onMicClosed() {
+    final at = _sentWhileDictatingAt;
+    _sentWhileDictatingAt = null;
+    if (at == null || _dictation == null) return;
+    if (DateTime.now().difference(at) > const Duration(seconds: 3)) return;
+    _holdForReply();
+  }
+
+  /// Opens the mic again after a reply or a reading; the hold ends once it
+  /// listens, so the wake word can't take the mic in between.
+  Future<void> _resumeDictation() async {
+    await _startDictation();
+    if (mounted) _releaseHold();
+  }
+
   late final TalkOver _talkOver;
   String? _lastStreamingConversationId;
 
@@ -232,6 +290,7 @@ class ChatInputBarState extends ConsumerState<ChatInputBar>
   void dispose() {
     _autoSend.dispose();
     _readingGuard.dispose();
+    _noReplyTimer?.cancel();
     _talkOver.stop();
     _normalController.dispose();
     _incognitoController.dispose();
@@ -440,6 +499,7 @@ class ChatInputBarState extends ConsumerState<ChatInputBar>
 
   Future<void> _handleMicToggle() async {
     _readingGuard.cancel();
+    _heldForReply = false;
     final stt = ref.read(sttProvider.notifier);
 
     final isListening = ref.read(sttProvider).isListening;
@@ -448,10 +508,11 @@ class ChatInputBarState extends ConsumerState<ChatInputBar>
 
     if (isListening) {
       _dictation = null;
+      _publishHold();
       _autoSend.cancel();
       await stt.stopListening();
     } else {
-      await _startDictation();
+      await _resumeDictation();
     }
   }
 
@@ -463,10 +524,15 @@ class ChatInputBarState extends ConsumerState<ChatInputBar>
       return;
     }
     final voice = ref.read(voiceModeProvider);
+    final mode = ref.read(settingsProvider).talkOverMode;
     final wanted = talkOverWanted(
-      ref.read(settingsProvider).talkOverMode,
+      mode,
       dictating: _readingGuard.pausedForReading,
       voiceMode: voice.isActive || voice.phase != VoiceModePhase.idle,
+    );
+    Log.info(
+      'Talk-over: ${wanted ? 'on' : 'off'} for this reading (setting $mode, '
+      'dictation ${_readingGuard.pausedForReading ? 'paused' : 'off'})',
     );
     if (!wanted) return;
     unawaited(
@@ -484,10 +550,40 @@ class ChatInputBarState extends ConsumerState<ChatInputBar>
     _readingGuard.cancel();
     unawaited(() async {
       await ref.read(ttsProvider.notifier).stop();
-      if (!mounted || ref.read(sttProvider).isListening) return;
-      await _startDictation();
+      if (!mounted) return;
+      if (ref.read(sttProvider).isListening) {
+        _releaseHold();
+        return;
+      }
+      await _resumeDictation();
     }());
   }
+
+  /// Sending while dictating: the mic closes for the reply (ChatNotifier),
+  /// and dictation comes back after it. A send that starts no reply gets
+  /// the mic back after [_noReplyCheck].
+  void _holdForReply() {
+    Log.info('Dictation: held while the reply comes');
+    _heldForReply = true;
+    _publishHold();
+    _noReplyTimer?.cancel();
+    _noReplyTimer = Timer(_noReplyCheck, () {
+      _noReplyTimer = null;
+      if (!mounted || !_heldForReply) return;
+      if (ref.read(isStreamingProvider) ||
+          ref.read(ttsProvider).isSpeaking ||
+          _readingGuard.pausedForReading) {
+        return;
+      }
+      if (ref.read(sttProvider).isListening) {
+        _releaseHold();
+      } else {
+        unawaited(_resumeDictation());
+      }
+    });
+  }
+
+  static const _noReplyCheck = Duration(seconds: 5);
 
   /// Starts listening; words go where the cursor is now.
   Future<void> _startDictation() async {
@@ -569,6 +665,7 @@ class ChatInputBarState extends ConsumerState<ChatInputBar>
         _dictation = DictationSnapshot.of(_controller.value);
       case VoiceCommand.stop:
         _dictation = null;
+        _releaseHold();
         unawaited(ref.read(sttProvider.notifier).stopListening());
       case VoiceCommand.clear:
         _dictation = DictationSnapshot.of(_controller.value);
@@ -616,8 +713,11 @@ class ChatInputBarState extends ConsumerState<ChatInputBar>
   void _onUserEdit(String _) {
     setState(() {});
     _autoSend.cancel();
-    if (_dictation == null || !ref.read(sttProvider).isListening) return;
+    if (_dictation == null) return;
+    if (!ref.read(sttProvider).isListening && !_heldForReply) return;
     _dictation = null;
+    _readingGuard.cancel();
+    _releaseHold();
     unawaited(ref.read(sttProvider.notifier).stopListening());
   }
 
@@ -818,6 +918,9 @@ class ChatInputBarState extends ConsumerState<ChatInputBar>
             attachments: List.from(_attachedFiles),
           );
     } else {
+      if (_dictation != null && ref.read(sttProvider).isListening) {
+        _sentWhileDictatingAt = DateTime.now();
+      }
       widget.onSend(text, attachments: List.from(_attachedFiles));
     }
 
@@ -1135,10 +1238,13 @@ class ChatInputBarState extends ConsumerState<ChatInputBar>
 
     // The wake word listens while the chat is shown; it asks for dictation.
     ref.watch(wakeWordProvider);
+    ref.listen<bool>(sttProvider.select((s) => s.isListening), (was, now) {
+      if (was == true && !now) _onMicClosed();
+    });
     ref.listen<int>(dictationRequestProvider, (_, _) {
       if (!mounted || ref.read(sttProvider).isListening) return;
       _readingGuard.cancel();
-      unawaited(_startDictation());
+      unawaited(_resumeDictation());
     });
     ref.listen<bool>(ttsProvider.select((s) => s.isSpeaking), (_, speaking) {
       _readingGuard.onSpeakingChanged(speaking);
@@ -1197,7 +1303,15 @@ class ChatInputBarState extends ConsumerState<ChatInputBar>
           voiceState.isActive || voiceState.phase != VoiceModePhase.idle;
       final ttsSpeaking = ref.read(ttsProvider).isSpeaking;
       final sttActive = ref.read(sttProvider).isListening;
-      if (!shouldAutoSpeak || voiceActive || ttsSpeaking || sttActive) return;
+      // A reading going on (read while streaming, t90): the reading guard
+      // brings dictation back when it ends.
+      if ((!shouldAutoSpeak && !_heldForReply) ||
+          voiceActive ||
+          ttsSpeaking ||
+          _readingGuard.pausedForReading ||
+          sttActive) {
+        return;
+      }
 
       Future.microtask(() async {
         // Small delay so the OS finishes releasing the audio session before
@@ -1206,7 +1320,12 @@ class ChatInputBarState extends ConsumerState<ChatInputBar>
         if (!mounted) return;
         if (ref.read(sttProvider).isListening) return;
         if (ref.read(isStreamingProvider)) return;
-        await _startDictation();
+        // The reply's reading started meanwhile: the guard has it.
+        if (ref.read(ttsProvider).isSpeaking ||
+            _readingGuard.pausedForReading) {
+          return;
+        }
+        await _resumeDictation();
       });
     });
 

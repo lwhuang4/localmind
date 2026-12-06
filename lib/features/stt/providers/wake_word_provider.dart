@@ -29,6 +29,22 @@ final dictationRequestProvider = NotifierProvider<DictationRequest, int>(
   DictationRequest.new,
 );
 
+/// Dictation is on but its microphone is closed for now: while the reply
+/// to what was sent is coming and while it's read aloud (t93). The chat box
+/// opens it again after; the wake word must not take the mic meanwhile.
+class DictationHold extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void set(bool held) {
+    if (state != held) state = held;
+  }
+}
+
+final dictationHoldProvider = NotifierProvider<DictationHold, bool>(
+  DictationHold.new,
+);
+
 /// The KWS model's BPE pieces (assets/models/kws/bpe.vocab).
 final wakeVocabProvider = FutureProvider<BpeVocab>((ref) async {
   return BpeVocab.parse(
@@ -162,6 +178,7 @@ class WakeWordController extends Notifier<WakeWordState> {
       _update();
     });
     ref.listen(ttsProvider.select((s) => s.isSpeaking), (_, _) => _update());
+    ref.listen(dictationHoldProvider, (_, _) => _update());
     ref.listen(voiceModeProvider, (_, _) => _update());
     ref.onDispose(() {
       lifecycle.dispose();
@@ -191,6 +208,7 @@ class WakeWordController extends Notifier<WakeWordState> {
     final s = ref.read(settingsProvider);
     if (!s.wakeWordEnabled || !_visible || _holdOff) return false;
     if (ref.read(sttProvider).isListening) return false;
+    if (ref.read(dictationHoldProvider)) return false;
     if (ref.read(ttsProvider).isSpeaking) return false;
     final voice = ref.read(voiceModeProvider);
     return !voice.isActive && voice.phase == VoiceModePhase.idle;
@@ -202,7 +220,9 @@ class WakeWordController extends Notifier<WakeWordState> {
     if (_failed != null) return WakeWordReason.failed;
     if (_permissionDenied) return WakeWordReason.noMicPermission;
     if (!_visible) return WakeWordReason.inBackground;
-    if (ref.read(sttProvider).isListening) return WakeWordReason.dictating;
+    if (ref.read(sttProvider).isListening || ref.read(dictationHoldProvider)) {
+      return WakeWordReason.dictating;
+    }
     if (ref.read(ttsProvider).isSpeaking) return WakeWordReason.readingAloud;
     final voice = ref.read(voiceModeProvider);
     if (voice.isActive || voice.phase != VoiceModePhase.idle) {

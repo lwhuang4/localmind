@@ -16,6 +16,7 @@ import '../../../core/models/enums.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/services/voice_audio_channels.dart';
 import '../../../core/utils/safe_file_picker.dart';
+import '../utils/speech_timing.dart';
 import '../utils/tts_text_processor.dart';
 import 'tts_model_providers.dart';
 import '../data/piper_tts_model.dart';
@@ -479,18 +480,29 @@ class TtsNotifier extends Notifier<TtsState> {
     );
   }
 
+  /// The phone voice's rate (1.0 = normal), as [_applySystemSpeechRate]
+  /// sets it.
+  double get _systemSpeed =>
+      ref.read(settingsProvider).ttsSpeed * state.playbackSpeed;
+
   Duration _systemEstimatedDuration() {
     if (_systemFullText == null) return Duration.zero;
-    final cps = 12.0 * ref.read(settingsProvider).ttsSpeed;
-    return Duration(
-      milliseconds: (_systemFullText!.length / cps * 1000).round(),
-    );
+    return SpeechTiming.duration(_systemFullText!, speed: _systemSpeed);
   }
 
+  /// Time since the part being spoken started (a streamed reply is spoken
+  /// part by part).
+  Duration get _systemSegmentElapsed => _systemSpeakStart == null
+      ? Duration.zero
+      : DateTime.now().difference(_systemSpeakStart!);
+
   Duration _systemEstimatedPosition() {
-    if (_systemSpeakStart == null) return _systemSkippedOffset;
-    final pos =
-        _systemSkippedOffset + DateTime.now().difference(_systemSpeakStart!);
+    final full = _systemFullText ?? '';
+    final before = SpeechTiming.duration(
+      full.substring(0, _systemSegmentBase.clamp(0, full.length)),
+      speed: _systemSpeed,
+    );
+    final pos = before + _systemSkippedOffset + _systemSegmentElapsed;
     final total = _systemEstimatedDuration();
     return pos > total ? total : pos;
   }
@@ -521,11 +533,15 @@ class TtsNotifier extends Notifier<TtsState> {
       final text = _systemFullText ?? '';
       int? estimatedCharOffset;
       if (!_systemHasNativeProgress && text.isNotEmpty) {
-        final durationMicros = duration.inMicroseconds;
-        final progress = durationMicros <= 0
-            ? 0.0
-            : position.inMicroseconds / durationMicros;
-        estimatedCharOffset = (progress * text.length).floor().clamp(
+        // No word positions from the engine for this part: estimate them at
+        // the language's pace (Chinese is read ~3x slower per character).
+        final segment = _systemSegment.isEmpty ? text : _systemSegment;
+        final inSegment = SpeechTiming.offsetAt(
+          segment,
+          _systemSegmentElapsed,
+          speed: _systemSpeed,
+        );
+        estimatedCharOffset = (_systemSegmentBase + inSegment).clamp(
           0,
           text.length - 1,
         );
@@ -717,6 +733,8 @@ class TtsNotifier extends Notifier<TtsState> {
     _systemSegmentBase = before.isEmpty ? 0 : before.length + 1;
     _systemSegment = part;
     _systemFullText = before.isEmpty ? part : '$before $part';
+    _systemSpeakStart = DateTime.now();
+    _systemHasNativeProgress = false;
     state = state.copyWith(
       playingContent: _systemFullText,
       chunks: [_systemFullText!],
@@ -1105,12 +1123,18 @@ class TtsNotifier extends Notifier<TtsState> {
         _flutterTts!.setStartHandler(() {
           if (_isStopping || speakGeneration != _systemSpeakGeneration) return;
           _systemSpeakStart = DateTime.now();
+          // Word positions are per utterance: an engine may report them for
+          // one language and not another (t93).
+          _systemHasNativeProgress = false;
           _startSystemProgressTimer(speakGeneration);
         });
         _flutterTts!.setProgressHandler((spokenText, start, end, word) {
           if (_isStopping || speakGeneration != _systemSpeakGeneration) return;
           if (text.isEmpty) return;
 
+          if (!_systemHasNativeProgress) {
+            Log.info('TTS: the engine reports word positions ($start-$end)');
+          }
           _systemHasNativeProgress = true;
           // Streaming: the offset is into the part being spoken.
           final part = _systemSegment.isEmpty ? text : _systemSegment;

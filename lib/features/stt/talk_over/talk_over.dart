@@ -72,6 +72,10 @@ class TalkOver {
     TalkOverDetector? detector;
     _sub =
         _frames(chosen, (aec, bluetooth) {
+          Log.info(
+            'Talk-over mic: $chosen, echo canceller ${aec ? 'on' : 'off'}'
+            '${bluetooth ? ', Bluetooth' : ''}',
+          );
           if (!aec) {
             Log.warning(
               'Talk-over: no echo canceller ($chosen); off for this reading',
@@ -89,6 +93,7 @@ class TalkOver {
             final d = detector;
             if (d == null || generation != _generation) return;
             if (d.push(frame)) {
+              Log.info('Talk-over: the user talked over the reading');
               stop();
               onBargeIn();
             }

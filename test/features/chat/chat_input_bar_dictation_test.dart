@@ -16,6 +16,7 @@ import 'package:localmind/features/servers/data/models/server.dart';
 import 'package:localmind/features/servers/providers/server_providers.dart';
 import 'package:localmind/features/settings/data/models/app_settings.dart';
 import 'package:localmind/features/stt/providers/stt_providers.dart';
+import 'package:localmind/features/stt/providers/wake_word_provider.dart';
 import 'package:localmind/features/stt/talk_over/talk_over.dart';
 import 'package:localmind/features/stt/talk_over/talk_over_detector.dart';
 import 'package:localmind/features/stt/utils/stt_error_messages.dart';
@@ -165,9 +166,11 @@ Future<TextEditingController> _pumpBar(
   String dictationLocale = '',
   _FakeTalkOverMic? talkOverMic,
   List<String>? sent,
+  bool sendLikeChat = false,
 }) async {
   SharedPreferences.setMockInitialValues({});
   final prefs = await SharedPreferences.getInstance();
+  ProviderContainer? scope;
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -223,7 +226,15 @@ Future<TextEditingController> _pumpBar(
           supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: ChatInputBar(
-              onSend: (text, {attachments}) => sent?.add(text),
+              onSend: (text, {attachments}) {
+                sent?.add(text);
+                final container = scope;
+                if (!sendLikeChat || container == null) return;
+                // Like ChatNotifier.sendMessage: the mic closes while the
+                // model answers, and the reply starts streaming.
+                unawaited(container.read(sttProvider.notifier).stopListening());
+                container.read(isStreamingProvider.notifier).setStreaming(true);
+              },
               onStop: () {},
             ),
           ),
@@ -232,6 +243,7 @@ Future<TextEditingController> _pumpBar(
     ),
   );
   await tester.pump();
+  scope = ProviderScope.containerOf(tester.element(find.byType(ChatInputBar)));
   return tester.widget<TextField>(find.byType(TextField).first).controller!;
 }
 
@@ -446,6 +458,95 @@ void main() {
       expect(_fake.listens, 2);
     });
 
+    ProviderContainer scope(WidgetTester tester) =>
+        ProviderScope.containerOf(tester.element(find.byType(ChatInputBar)));
+
+    Future<void> sendByVoice(WidgetTester tester) async {
+      await _startListening(tester);
+      _fake.say('hello there', last: true, endSession: false);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pump();
+      expect(find.byTooltip('Start listening'), findsOneWidget);
+    }
+
+    testWidgets('a reply read while it streams: talk-over listens, and '
+        'dictation comes back after a long reading (t93)', (tester) async {
+      final mic = _FakeTalkOverMic();
+      final sent = <String>[];
+      await _pumpBar(
+        tester,
+        talkOverMic: mic,
+        autoSend: true,
+        continuous: true,
+        sendLikeChat: true,
+        sent: sent,
+      );
+      await sendByVoice(tester);
+      expect(sent, ['Hello there']);
+      expect(scope(tester).read(dictationHoldProvider), isTrue);
+
+      // The first sentence is read while the reply is still coming.
+      tts(tester).reading(true);
+      await tester.pump();
+      await tester.pump();
+      expect(mic.opened, [TalkOverEngine.builtIn]);
+
+      // The reply ends long before its reading does.
+      scope(tester).read(isStreamingProvider.notifier).setStreaming(false);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(_fake.listens, 1);
+      await tester.pump(const Duration(minutes: 3));
+      expect(_fake.listens, 1);
+      expect(scope(tester).read(dictationHoldProvider), isTrue);
+
+      tts(tester).reading(false);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 800));
+      await tester.pump();
+      expect(_fake.listens, 2);
+      expect(find.byTooltip('Stop listening'), findsOneWidget);
+      expect(scope(tester).read(dictationHoldProvider), isFalse);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('a reading of over 2 minutes while dictating: dictation '
+        'comes back after it', (tester) async {
+      await _pumpBar(tester, continuous: true);
+      await _startListening(tester);
+      tts(tester).reading(true);
+      await tester.pump();
+      await tester.pump();
+      expect(find.byTooltip('Start listening'), findsOneWidget);
+      await tester.pump(const Duration(minutes: 3));
+      tts(tester).reading(false);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 800));
+      await tester.pump();
+      expect(_fake.listens, 2);
+      expect(find.byTooltip('Stop listening'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('a reply that is not read: dictation comes back after it', (
+      tester,
+    ) async {
+      await _pumpBar(
+        tester,
+        autoSend: true,
+        continuous: true,
+        sendLikeChat: true,
+      );
+      await sendByVoice(tester);
+      scope(tester).read(isStreamingProvider.notifier).setStreaming(false);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump();
+      expect(_fake.listens, 2);
+      expect(scope(tester).read(dictationHoldProvider), isFalse);
+      await tester.pumpWidget(const SizedBox());
+    });
+
     testWidgets('off: a reading only pauses dictation', (tester) async {
       final mic = _FakeTalkOverMic();
       await _pumpBar(tester, talkOverMode: 'off', talkOverMic: mic);
@@ -578,22 +679,21 @@ void main() {
     });
   });
 
-  testWidgets(
-    'the phone recognizer shows words live, before the phrase ends',
-    (tester) async {
-      final controller = await _pumpBar(tester);
-      await _startListening(tester);
-      _fake.say('what is');
-      await tester.pump();
-      expect(controller.text, 'What is');
-      _fake.say('what is the weather');
-      await tester.pump();
-      expect(controller.text, 'What is the weather');
-      _fake.say('what is the weather', last: true);
-      await tester.pump();
-      expect(controller.text, 'What is the weather');
-    },
-  );
+  testWidgets('the phone recognizer shows words live, before the phrase ends', (
+    tester,
+  ) async {
+    final controller = await _pumpBar(tester);
+    await _startListening(tester);
+    _fake.say('what is');
+    await tester.pump();
+    expect(controller.text, 'What is');
+    _fake.say('what is the weather');
+    await tester.pump();
+    expect(controller.text, 'What is the weather');
+    _fake.say('what is the weather', last: true);
+    await tester.pump();
+    expect(controller.text, 'What is the weather');
+  });
 
   testWidgets('an empty final takes the live words back out', (tester) async {
     final controller = await _pumpBar(tester);

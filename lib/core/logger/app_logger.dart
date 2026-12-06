@@ -26,16 +26,11 @@ class Log {
         ),
       );
     } else {
+      // Release: one plain line per message in logcat (flutter tag), so a
+      // problem on the phone leaves a trace (t93); debug noise stays out.
       _logger = Logger(
-        printer: PrettyPrinter(
-          methodCount: 0,
-          errorMethodCount: 0,
-          lineLength: 0,
-          colors: false,
-          printEmojis: false,
-          dateTimeFormat: DateTimeFormat.onlyTime,
-        ),
-        level: Level.off,
+        printer: SimplePrinter(colors: false, printTime: true),
+        level: Level.info,
       );
     }
   }

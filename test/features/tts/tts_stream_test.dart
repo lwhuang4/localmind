@@ -154,6 +154,50 @@ void main() {
     });
   });
 
+  group('phone voice, Chinese (t93)', () {
+    setUp(() => makeContainer(EngineId.system));
+
+    int offset() => container.read(ttsProvider).spokenCharOffset;
+
+    test('without word positions from the engine, the highlight moves at '
+        'the pace Chinese is read', () async {
+      unawaited(tts.speak('今天天气很好。我们去公园散步吧。', messageId: 'm1'));
+      await settle();
+      await platform('speak.onStart');
+      await Future<void>.delayed(const Duration(milliseconds: 1100));
+      // ~4.5 characters a second: the 5th character, not the 13th.
+      expect(offset(), inInclusiveRange(3, 6));
+      await tts.stop();
+    });
+
+    test('a streamed reading keeps moving when a Chinese part brings no '
+        'word positions after an English part that did', () async {
+      tts.beginStream(messageId: 'm1');
+      tts.appendStream('m1', 'Hello there.');
+      await settle();
+      await platform('speak.onStart');
+      await platform('speak.onProgress', {
+        'text': 'Hello there.',
+        'start': 6,
+        'end': 11,
+        'word': 'there',
+      });
+      expect(offset(), 6);
+      tts.appendStream('m1', '今天天气很好。');
+      await settle();
+      await platform('speak.onComplete');
+      await settle();
+      expect(spoken.last, '今天天气很好。');
+      await platform('speak.onStart');
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      final s = container.read(ttsProvider);
+      final base = 'Hello there. '.length;
+      expect(offset(), inInclusiveRange(base, base + 3));
+      expect(s.playingContent!.substring(offset()), startsWith('天'));
+      await tts.stop();
+    });
+  });
+
   group('Piper/Kitten', () {
     setUp(() => makeContainer(EngineId.piper));
 

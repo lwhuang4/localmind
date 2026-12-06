@@ -92,4 +92,12 @@ void main() {
     expect(c.take('One. Two. '), isNull);
     expect(c.flush('One. Two. '), '');
   });
+
+  test('Chinese: cut at 。！？ (full width), never at ，', () {
+    final c = StreamReadingCutter();
+    expect(c.take('你好，今天'), isNull);
+    expect(c.take('你好，今天天气很好！我们去'), '你好，今天天气很好！');
+    expect(c.take('你好，今天天气很好！我们去公园吗？OK'), '我们去公园吗？');
+    expect(c.flush('你好，今天天气很好！我们去公园吗？OK'), 'OK');
+  });
 }
