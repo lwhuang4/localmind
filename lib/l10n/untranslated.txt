@@ -194,7 +194,13 @@
     "dictation_auto_send",
     "dictation_auto_send_desc",
     "dictation_auto_send_seconds",
-    "dictation_seconds"
+    "dictation_seconds",
+    "dictation_locale",
+    "dictation_locale_desc",
+    "dictation_locale_default",
+    "tts_chinese_voice",
+    "tts_chinese_voice_desc",
+    "tts_voice_engine_default"
   ],
 
   "bn": [
@@ -396,7 +402,13 @@
     "dictation_auto_send",
     "dictation_auto_send_desc",
     "dictation_auto_send_seconds",
-    "dictation_seconds"
+    "dictation_seconds",
+    "dictation_locale",
+    "dictation_locale_desc",
+    "dictation_locale_default",
+    "tts_chinese_voice",
+    "tts_chinese_voice_desc",
+    "tts_voice_engine_default"
   ],
 
   "de": [
@@ -598,7 +610,13 @@
     "dictation_auto_send",
     "dictation_auto_send_desc",
     "dictation_auto_send_seconds",
-    "dictation_seconds"
+    "dictation_seconds",
+    "dictation_locale",
+    "dictation_locale_desc",
+    "dictation_locale_default",
+    "tts_chinese_voice",
+    "tts_chinese_voice_desc",
+    "tts_voice_engine_default"
   ],
 
   "es": [
@@ -800,7 +818,13 @@
     "dictation_auto_send",
     "dictation_auto_send_desc",
     "dictation_auto_send_seconds",
-    "dictation_seconds"
+    "dictation_seconds",
+    "dictation_locale",
+    "dictation_locale_desc",
+    "dictation_locale_default",
+    "tts_chinese_voice",
+    "tts_chinese_voice_desc",
+    "tts_voice_engine_default"
   ],
 
   "fr": [
@@ -1002,7 +1026,13 @@
     "dictation_auto_send",
     "dictation_auto_send_desc",
     "dictation_auto_send_seconds",
-    "dictation_seconds"
+    "dictation_seconds",
+    "dictation_locale",
+    "dictation_locale_desc",
+    "dictation_locale_default",
+    "tts_chinese_voice",
+    "tts_chinese_voice_desc",
+    "tts_voice_engine_default"
   ],
 
   "hi": [
@@ -1204,7 +1234,13 @@
     "dictation_auto_send",
     "dictation_auto_send_desc",
     "dictation_auto_send_seconds",
-    "dictation_seconds"
+    "dictation_seconds",
+    "dictation_locale",
+    "dictation_locale_desc",
+    "dictation_locale_default",
+    "tts_chinese_voice",
+    "tts_chinese_voice_desc",
+    "tts_voice_engine_default"
   ],
 
   "it": [
@@ -1406,7 +1442,13 @@
     "dictation_auto_send",
     "dictation_auto_send_desc",
     "dictation_auto_send_seconds",
-    "dictation_seconds"
+    "dictation_seconds",
+    "dictation_locale",
+    "dictation_locale_desc",
+    "dictation_locale_default",
+    "tts_chinese_voice",
+    "tts_chinese_voice_desc",
+    "tts_voice_engine_default"
   ],
 
   "ja": [
@@ -1608,7 +1650,13 @@
     "dictation_auto_send",
     "dictation_auto_send_desc",
     "dictation_auto_send_seconds",
-    "dictation_seconds"
+    "dictation_seconds",
+    "dictation_locale",
+    "dictation_locale_desc",
+    "dictation_locale_default",
+    "tts_chinese_voice",
+    "tts_chinese_voice_desc",
+    "tts_voice_engine_default"
   ],
 
   "ko": [
@@ -1796,7 +1844,13 @@
     "dictation_auto_send",
     "dictation_auto_send_desc",
     "dictation_auto_send_seconds",
-    "dictation_seconds"
+    "dictation_seconds",
+    "dictation_locale",
+    "dictation_locale_desc",
+    "dictation_locale_default",
+    "tts_chinese_voice",
+    "tts_chinese_voice_desc",
+    "tts_voice_engine_default"
   ],
 
   "pl": [
@@ -1854,7 +1908,13 @@
     "dictation_auto_send",
     "dictation_auto_send_desc",
     "dictation_auto_send_seconds",
-    "dictation_seconds"
+    "dictation_seconds",
+    "dictation_locale",
+    "dictation_locale_desc",
+    "dictation_locale_default",
+    "tts_chinese_voice",
+    "tts_chinese_voice_desc",
+    "tts_voice_engine_default"
   ],
 
   "pt": [
@@ -2042,7 +2102,13 @@
     "dictation_auto_send",
     "dictation_auto_send_desc",
     "dictation_auto_send_seconds",
-    "dictation_seconds"
+    "dictation_seconds",
+    "dictation_locale",
+    "dictation_locale_desc",
+    "dictation_locale_default",
+    "tts_chinese_voice",
+    "tts_chinese_voice_desc",
+    "tts_voice_engine_default"
   ],
 
   "ro": [
@@ -2100,7 +2166,13 @@
     "dictation_auto_send",
     "dictation_auto_send_desc",
     "dictation_auto_send_seconds",
-    "dictation_seconds"
+    "dictation_seconds",
+    "dictation_locale",
+    "dictation_locale_desc",
+    "dictation_locale_default",
+    "tts_chinese_voice",
+    "tts_chinese_voice_desc",
+    "tts_voice_engine_default"
   ],
 
   "ru": [
@@ -2302,7 +2374,13 @@
     "dictation_auto_send",
     "dictation_auto_send_desc",
     "dictation_auto_send_seconds",
-    "dictation_seconds"
+    "dictation_seconds",
+    "dictation_locale",
+    "dictation_locale_desc",
+    "dictation_locale_default",
+    "tts_chinese_voice",
+    "tts_chinese_voice_desc",
+    "tts_voice_engine_default"
   ],
 
   "tr": [
@@ -2504,7 +2582,13 @@
     "dictation_auto_send",
     "dictation_auto_send_desc",
     "dictation_auto_send_seconds",
-    "dictation_seconds"
+    "dictation_seconds",
+    "dictation_locale",
+    "dictation_locale_desc",
+    "dictation_locale_default",
+    "tts_chinese_voice",
+    "tts_chinese_voice_desc",
+    "tts_voice_engine_default"
   ],
 
   "vi": [
@@ -2562,7 +2646,13 @@
     "dictation_auto_send",
     "dictation_auto_send_desc",
     "dictation_auto_send_seconds",
-    "dictation_seconds"
+    "dictation_seconds",
+    "dictation_locale",
+    "dictation_locale_desc",
+    "dictation_locale_default",
+    "tts_chinese_voice",
+    "tts_chinese_voice_desc",
+    "tts_voice_engine_default"
   ],
 
   "zh": [
@@ -2764,7 +2854,13 @@
     "dictation_auto_send",
     "dictation_auto_send_desc",
     "dictation_auto_send_seconds",
-    "dictation_seconds"
+    "dictation_seconds",
+    "dictation_locale",
+    "dictation_locale_desc",
+    "dictation_locale_default",
+    "tts_chinese_voice",
+    "tts_chinese_voice_desc",
+    "tts_voice_engine_default"
   ],
 
   "zh_TW": [
@@ -2966,6 +3062,12 @@
     "dictation_auto_send",
     "dictation_auto_send_desc",
     "dictation_auto_send_seconds",
-    "dictation_seconds"
+    "dictation_seconds",
+    "dictation_locale",
+    "dictation_locale_desc",
+    "dictation_locale_default",
+    "tts_chinese_voice",
+    "tts_chinese_voice_desc",
+    "tts_voice_engine_default"
   ]
 }

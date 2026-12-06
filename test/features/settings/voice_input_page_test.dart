@@ -8,6 +8,7 @@ import 'package:localmind/features/settings/data/models/app_settings.dart';
 import 'package:localmind/features/settings/views/voice_input_page.dart';
 import 'package:localmind/l10n/app_localizations.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
+import 'package:speech_to_text/speech_to_text.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Widget _app(Widget home) => ShadTheme(
@@ -23,12 +24,18 @@ Widget _app(Widget home) => ShadTheme(
 /// Pumps the page with the real [SettingsNotifier] on a mocked prefs, and
 /// returns the container plus the saved-settings reader.
 Future<(ProviderContainer, SharedPreferences)> _pumpPage(
-  WidgetTester tester,
-) async {
-  SharedPreferences.setMockInitialValues({});
+  WidgetTester tester, {
+  List<LocaleName>? locales,
+  Map<String, Object> savedSettings = const {},
+}) async {
+  SharedPreferences.setMockInitialValues(savedSettings);
   final prefs = await SharedPreferences.getInstance();
   final container = ProviderContainer(
-    overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+    overrides: [
+      sharedPreferencesProvider.overrideWithValue(prefs),
+      if (locales != null)
+        dictationLocalesProvider.overrideWith((ref) async => locales),
+    ],
   );
   addTearDown(container.dispose);
   await tester.pumpWidget(
@@ -83,5 +90,42 @@ void main() {
     final settings = container.read(settingsProvider);
     expect(settings.dictationVoiceCommands, isFalse);
     expect(settings.dictationSpokenPunctuation, isFalse);
+  });
+
+  testWidgets('Mandarin comes first and picking it is saved', (tester) async {
+    final (container, prefs) = await _pumpPage(
+      tester,
+      locales: [
+        LocaleName('en-US', 'English'),
+        LocaleName('zh-CN', '中文（中国）'),
+        LocaleName('fr-FR', 'français'),
+      ],
+    );
+    await tester.tap(find.byKey(const ValueKey('dictation_locale')));
+    await tester.pumpAndSettle();
+    // Mandarin sits right under "Phone default", above English.
+    expect(
+      tester.getTopLeft(find.text('中文（中国）').last).dy,
+      lessThan(tester.getTopLeft(find.text('English').last).dy),
+    );
+    await tester.tap(find.text('中文（中国）').last);
+    await tester.pumpAndSettle();
+    expect(container.read(settingsProvider).dictationLocale, 'zh-CN');
+    expect(
+      AppSettings.fromJson(prefs.getString('appSettings')!).dictationLocale,
+      'zh-CN',
+    );
+  });
+
+  testWidgets('a saved locale the recognizer dropped stays listed', (
+    tester,
+  ) async {
+    final settings = AppSettings(dictationLocale: 'zh-TW');
+    await _pumpPage(
+      tester,
+      locales: [LocaleName('en-US', 'English')],
+      savedSettings: {'appSettings': settings.toJson()},
+    );
+    expect(find.text('zh-TW'), findsWidgets);
   });
 }

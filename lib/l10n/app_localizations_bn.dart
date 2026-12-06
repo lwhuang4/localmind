@@ -4284,4 +4284,22 @@ class AppLocalizationsBn extends AppLocalizations {
   String dictation_seconds(int seconds) {
     return '$seconds s';
   }
+
+  @override
+  String get dictation_locale => 'Language';
+
+  @override
+  String get dictation_locale_desc => 'Language you speak into the mic';
+
+  @override
+  String get dictation_locale_default => 'Phone default';
+
+  @override
+  String get tts_chinese_voice => 'Chinese voice';
+
+  @override
+  String get tts_chinese_voice_desc => 'Voice used when a reply is in Chinese';
+
+  @override
+  String get tts_voice_engine_default => 'Engine default';
 }

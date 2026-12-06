@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
 import '../../../core/logger/app_logger.dart';
+import '../../../core/providers/app_providers.dart';
 import '../utils/stt_error_messages.dart';
 
 /// Double in dB-ish units (iOS) or 0..1-ish (Android) reported by the
@@ -201,6 +202,13 @@ class SttNotifier extends Notifier<SttState> {
     _session++;
     _activeSession = _session;
 
+    // '' means "the phone's default"; reading must not break tests that
+    // build this notifier without prefs.
+    String localeId = '';
+    try {
+      localeId = ref.read(settingsProvider).dictationLocale;
+    } catch (_) {}
+
     try {
       await _speech.listen(
         onResult: (result) {
@@ -226,6 +234,7 @@ class SttNotifier extends Notifier<SttState> {
           partialResults: true,
           cancelOnError: true,
           onDevice: _useOnDeviceRecognizer,
+          localeId: localeId.isEmpty ? null : localeId,
         ),
       );
     } catch (e) {

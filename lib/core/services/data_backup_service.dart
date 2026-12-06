@@ -71,6 +71,8 @@ class DataBackupService {
     'wakeWordPhrase',
     'wakeWordChime',
     'wakeWordSensitivity',
+    'dictationLocale',
+    'ttsSystemVoiceZh',
     'alwaysAllowedTools',
     'hideThinking',
     'thinkingDisplay',

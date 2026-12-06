@@ -3,8 +3,35 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:localmind/core/providers/app_providers.dart';
 import 'package:localmind/core/utils/system_insets.dart';
 import 'package:localmind/l10n/app_localizations.dart';
+import 'package:speech_to_text/speech_to_text.dart';
 
 import '../data/models/app_settings.dart';
+
+/// Recognizer locales the phone offers for dictation.
+final dictationLocalesProvider = FutureProvider<List<LocaleName>>((ref) async {
+  try {
+    return await SpeechToText().locales();
+  } catch (_) {
+    // No plugin channel (tests, unsupported platform): only the default.
+    return const [];
+  }
+});
+
+/// Mandarin first, then English, then the rest: the two people actually
+/// look for come to the top of the picker.
+List<LocaleName> orderDictationLocales(List<LocaleName> locales) {
+  int rank(LocaleName locale) {
+    final id = locale.localeId.toLowerCase();
+    if (id.startsWith('zh') || id.startsWith('cmn')) return 0;
+    if (id.startsWith('en')) return 1;
+    return 2;
+  }
+
+  return [...locales]..sort((a, b) {
+    final byRank = rank(a).compareTo(rank(b));
+    return byRank != 0 ? byRank : a.localeId.compareTo(b.localeId);
+  });
+}
 
 /// Dictation settings (and, later, talk-over and the wake word).
 class VoiceInputPage extends ConsumerWidget {
@@ -34,6 +61,10 @@ class VoiceInputPage extends ConsumerWidget {
           24 + bottomSystemInset(context),
         ),
         children: [
+          _LanguageSetting(
+            selected: settings.dictationLocale,
+            onChanged: notifier.setDictationLocale,
+          ),
           SwitchListTile(
             key: const ValueKey('dictation_spoken_punctuation'),
             title: Text(l10n.dictation_spoken_punctuation),
@@ -83,6 +114,48 @@ class VoiceInputPage extends ConsumerWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// Recognizer language; `''` keeps the phone's default. The saved choice
+/// stays listed even when the recognizer no longer offers it.
+class _LanguageSetting extends ConsumerWidget {
+  const _LanguageSetting({required this.selected, required this.onChanged});
+
+  final String selected;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final locales = orderDictationLocales(
+      ref.watch(dictationLocalesProvider).value ?? const [],
+    );
+    final known = {for (final l in locales) l.localeId};
+    return ListTile(
+      title: Text(l10n.dictation_locale),
+      subtitle: Text(l10n.dictation_locale_desc),
+      trailing: DropdownButton<String>(
+        key: const ValueKey('dictation_locale'),
+        value: selected,
+        items: [
+          DropdownMenuItem(
+            value: '',
+            child: Text(l10n.dictation_locale_default),
+          ),
+          for (final l in locales)
+            DropdownMenuItem(
+              value: l.localeId,
+              child: Text(l.name.isEmpty ? l.localeId : l.name),
+            ),
+          if (selected.isNotEmpty && !known.contains(selected))
+            DropdownMenuItem(value: selected, child: Text(selected)),
+        ],
+        onChanged: (value) {
+          if (value != null) onChanged(value);
+        },
       ),
     );
   }

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:hugeicons/hugeicons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -24,6 +26,7 @@ import '../../models/data/models/model_info.dart';
 import '../../on_device/providers/on_device_providers.dart';
 import '../../personas/providers/personas_providers.dart';
 import '../../servers/providers/server_providers.dart';
+import '../../tts/providers/tts_providers.dart';
 import '../data/models/app_settings.dart';
 import 'data_backup_actions.dart';
 import 'tool_approvals_page.dart';
@@ -256,6 +259,11 @@ class _SettingsViewsState extends ConsumerState<SettingsViews> {
           value: settings.conciseVoiceResponsesEnabled,
           onChanged: notifier.setConciseVoiceResponsesEnabled,
         ),
+        if (settings.ttsEngine == EngineId.system)
+          _SystemChineseVoiceSetting(
+            current: settings.ttsSystemVoiceZh,
+            onChanged: notifier.setTtsSystemVoiceZh,
+          ),
         _ToggleSetting(
           label: l10n.tts_process_markdown,
           description: l10n.tts_process_markdown_desc,
@@ -2655,5 +2663,72 @@ Future<void> _openFeedbackIssue(BuildContext context) async {
         ),
       );
     }
+  }
+}
+
+/// Phone-engine voice for Chinese replies. The value is the whole voice map
+/// `flutter_tts` reported (JSON) so `setVoice` matches on Android (name +
+/// locale) and iOS (identifier); `''` lets the engine decide.
+class _SystemChineseVoiceSetting extends ConsumerWidget {
+  const _SystemChineseVoiceSetting({
+    required this.current,
+    required this.onChanged,
+  });
+
+  final String current;
+  final ValueChanged<String> onChanged;
+
+  static String _encode(Map<String, String> voice) {
+    final keys = voice.keys.toList()..sort();
+    return jsonEncode({for (final k in keys) k: voice[k]});
+  }
+
+  static String _label(Map<String, String> voice) =>
+      voice['name'] ??
+      voice['identifier'] ??
+      voice['locale'] ??
+      voice['language'] ??
+      '';
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final voices = ref.watch(systemZhVoicesProvider).value ?? const [];
+    final values = {for (final v in voices) _encode(v)};
+    Map<String, String>? decode(String json) {
+      try {
+        final decoded = jsonDecode(json);
+        return decoded is Map ? decoded.cast<String, String>() : null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    return ListTile(
+      title: Text(l10n.tts_chinese_voice),
+      subtitle: Text(l10n.tts_chinese_voice_desc),
+      trailing: DropdownButton<String>(
+        key: const ValueKey('tts_system_voice_zh'),
+        value: current,
+        items: [
+          DropdownMenuItem(
+            value: '',
+            child: Text(l10n.tts_voice_engine_default),
+          ),
+          for (final v in voices)
+            DropdownMenuItem(value: _encode(v), child: Text(_label(v))),
+          if (current.isNotEmpty && !values.contains(current))
+            DropdownMenuItem(
+              value: current,
+              child: Text(
+                decode(current) == null ? current : _label(decode(current)!),
+              ),
+            ),
+        ],
+        onChanged: (value) {
+          if (value != null) onChanged(value);
+        },
+      ),
+    );
   }
 }

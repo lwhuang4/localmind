@@ -4162,6 +4162,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String dictation_seconds(int seconds) {
     return '$seconds s';
   }
+
+  @override
+  String get dictation_locale => 'Language';
+
+  @override
+  String get dictation_locale_desc => 'Language you speak into the mic';
+
+  @override
+  String get dictation_locale_default => 'Phone default';
+
+  @override
+  String get tts_chinese_voice => 'Chinese voice';
+
+  @override
+  String get tts_chinese_voice_desc => 'Voice used when a reply is in Chinese';
+
+  @override
+  String get tts_voice_engine_default => 'Engine default';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).

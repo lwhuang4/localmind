@@ -192,6 +192,10 @@ class SettingsNotifier extends Notifier<AppSettings> {
       _update(state.copyWith(wakeWordChime: value));
   void setWakeWordSensitivity(String value) =>
       _update(state.copyWith(wakeWordSensitivity: value));
+  void setDictationLocale(String value) =>
+      _update(state.copyWith(dictationLocale: value.trim()));
+  void setTtsSystemVoiceZh(String value) =>
+      _update(state.copyWith(ttsSystemVoiceZh: value));
 
   /// Runs [toolName] without asking from now on.
   void allowToolAlways(String toolName) {

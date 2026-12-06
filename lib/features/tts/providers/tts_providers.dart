@@ -25,6 +25,35 @@ final ttsProvider = NotifierProvider<TtsNotifier, TtsState>(() {
   return TtsNotifier();
 });
 
+/// The phone engine's Chinese voices, each kept as the whole map
+/// `flutter_tts` reported so `setVoice` works on Android (name + locale)
+/// and iOS (identifier).
+final systemZhVoicesProvider = FutureProvider<List<Map<String, String>>>((
+  ref,
+) async {
+  try {
+    final raw = await FlutterTts().getVoices;
+    if (raw is! List) return const [];
+    final voices = <Map<String, String>>[];
+    for (final v in raw) {
+      if (v is! Map) continue;
+      final voice = <String, String>{
+        for (final e in v.entries)
+          if (e.key is String && e.value is String)
+            e.key as String: e.value as String,
+      };
+      final locale = (voice['locale'] ?? voice['language'] ?? '').toLowerCase();
+      if (locale.startsWith('zh') || locale.startsWith('cmn')) {
+        voices.add(voice);
+      }
+    }
+    return voices;
+  } catch (_) {
+    // No plugin channel (tests, unsupported platform): offer nothing extra.
+    return const [];
+  }
+});
+
 class TtsState {
   final bool isSpeaking;
   final bool isPaused;
@@ -123,10 +152,8 @@ class TtsState {
 }
 
 class TtsNotifier extends Notifier<TtsState> {
-  TtsNotifier({
-    AudioPlayer? player,
-    this._workerEntry = ttsWorkerEntry,
-  }) : _player = player ?? AudioPlayer();
+  TtsNotifier({AudioPlayer? player, this._workerEntry = ttsWorkerEntry})
+    : _player = player ?? AudioPlayer();
 
   FlutterTts? _flutterTts;
   final _systemTtsConfiguration = SystemTtsConfiguration();
@@ -758,6 +785,12 @@ class TtsNotifier extends Notifier<TtsState> {
         await _systemTtsConfiguration.prepare(
           _flutterTts!,
           isAndroid: Platform.isAndroid,
+        );
+        if (_isStopping || speakGeneration != _systemSpeakGeneration) return;
+        await _systemTtsConfiguration.applySpeechLanguage(
+          _flutterTts!,
+          text: text,
+          zhVoiceJson: settings.ttsSystemVoiceZh,
         );
         if (_isStopping || speakGeneration != _systemSpeakGeneration) return;
         await _applySystemSpeechRate();

@@ -4003,5 +4003,11 @@
     "placeholders": {
       "seconds": {"type": "int"}
     }
-  }
+  },
+  "dictation_locale": "Language",
+  "dictation_locale_desc": "Language you speak into the mic",
+  "dictation_locale_default": "Phone default",
+  "tts_chinese_voice": "Chinese voice",
+  "tts_chinese_voice_desc": "Voice used when a reply is in Chinese",
+  "tts_voice_engine_default": "Engine default"
 }

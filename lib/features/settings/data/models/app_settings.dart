@@ -114,6 +114,14 @@ class AppSettings {
   /// `'low'`, `'normal'` or `'high'`.
   final String wakeWordSensitivity;
 
+  /// STT locale id for dictation, e.g. `'zh-CN'`. `''` = the phone's default.
+  final String dictationLocale;
+
+  /// The system (phone) TTS voice used for Chinese replies, stored as the
+  /// JSON map `flutter_tts` reported for it (`name`/`locale`, iOS adds
+  /// `identifier`). `''` = let the engine decide.
+  final String ttsSystemVoiceZh;
+
   /// Tools (by exact name) the user chose to always allow: they run without
   /// the approval prompt.
   final List<String> alwaysAllowedTools;
@@ -218,6 +226,8 @@ class AppSettings {
     this.wakeWordPhrase = 'hey local mind',
     this.wakeWordChime = true,
     this.wakeWordSensitivity = 'normal',
+    this.dictationLocale = '',
+    this.ttsSystemVoiceZh = '',
     this.alwaysAllowedTools = const [],
     this.imageCompressionLevel = ImageCompressionLevel.medium,
     this.smartRepliesUsePersona = false,
@@ -297,6 +307,8 @@ class AppSettings {
     String? wakeWordPhrase,
     bool? wakeWordChime,
     String? wakeWordSensitivity,
+    String? dictationLocale,
+    String? ttsSystemVoiceZh,
     List<String>? alwaysAllowedTools,
     ImageCompressionLevel? imageCompressionLevel,
     bool? smartRepliesUsePersona,
@@ -398,6 +410,8 @@ class AppSettings {
       wakeWordPhrase: wakeWordPhrase ?? this.wakeWordPhrase,
       wakeWordChime: wakeWordChime ?? this.wakeWordChime,
       wakeWordSensitivity: wakeWordSensitivity ?? this.wakeWordSensitivity,
+      dictationLocale: dictationLocale ?? this.dictationLocale,
+      ttsSystemVoiceZh: ttsSystemVoiceZh ?? this.ttsSystemVoiceZh,
       alwaysAllowedTools: alwaysAllowedTools ?? this.alwaysAllowedTools,
       imageCompressionLevel:
           imageCompressionLevel ?? this.imageCompressionLevel,
@@ -486,6 +500,8 @@ class AppSettings {
       'wakeWordPhrase': wakeWordPhrase,
       'wakeWordChime': wakeWordChime,
       'wakeWordSensitivity': wakeWordSensitivity,
+      'dictationLocale': dictationLocale,
+      'ttsSystemVoiceZh': ttsSystemVoiceZh,
       'alwaysAllowedTools': alwaysAllowedTools,
       'imageCompressionLevel': imageCompressionLevel.name,
       'smartRepliesUsePersona': smartRepliesUsePersona,
@@ -602,6 +618,8 @@ class AppSettings {
       wakeWordPhrase: map['wakeWordPhrase'] as String? ?? 'hey local mind',
       wakeWordChime: map['wakeWordChime'] as bool? ?? true,
       wakeWordSensitivity: map['wakeWordSensitivity'] as String? ?? 'normal',
+      dictationLocale: map['dictationLocale'] as String? ?? '',
+      ttsSystemVoiceZh: map['ttsSystemVoiceZh'] as String? ?? '',
       alwaysAllowedTools: [
         ...?(map['alwaysAllowedTools'] as List?)?.whereType<String>(),
       ],

@@ -7640,6 +7640,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{seconds} s'**
   String dictation_seconds(int seconds);
+
+  /// No description provided for @dictation_locale.
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get dictation_locale;
+
+  /// No description provided for @dictation_locale_desc.
+  ///
+  /// In en, this message translates to:
+  /// **'Language you speak into the mic'**
+  String get dictation_locale_desc;
+
+  /// No description provided for @dictation_locale_default.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone default'**
+  String get dictation_locale_default;
+
+  /// No description provided for @tts_chinese_voice.
+  ///
+  /// In en, this message translates to:
+  /// **'Chinese voice'**
+  String get tts_chinese_voice;
+
+  /// No description provided for @tts_chinese_voice_desc.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice used when a reply is in Chinese'**
+  String get tts_chinese_voice_desc;
+
+  /// No description provided for @tts_voice_engine_default.
+  ///
+  /// In en, this message translates to:
+  /// **'Engine default'**
+  String get tts_voice_engine_default;
 }
 
 class _AppLocalizationsDelegate

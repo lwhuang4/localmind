@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -11,6 +13,7 @@ import 'package:localmind/features/personas/providers/personas_providers.dart';
 import 'package:localmind/features/servers/data/models/server.dart';
 import 'package:localmind/features/servers/providers/server_providers.dart';
 import 'package:localmind/features/settings/views/settings_screen.dart';
+import 'package:localmind/features/tts/providers/tts_providers.dart';
 import 'package:localmind/l10n/app_localizations.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
@@ -214,5 +217,39 @@ void main() {
     await tester.tap(find.text('Haptic Feedback'));
     await tester.pump();
     expect(container.read(settingsProvider).hapticFeedbackEnabled, !before);
+  });
+
+  testWidgets('the phone engine can get a saved Chinese voice', (tester) async {
+    final container = await _pump(
+      tester,
+      overrides: [
+        systemZhVoicesProvider.overrideWith(
+          (ref) async => const [
+            {'locale': 'zh-CN', 'name': 'xiaowei'},
+          ],
+        ),
+      ],
+    );
+    final dropdown = find.byKey(const ValueKey('tts_system_voice_zh'));
+    expect(dropdown, findsOneWidget);
+    await tester.scrollUntilVisible(
+      dropdown,
+      300,
+      scrollable: find
+          .descendant(
+            of: find.byType(CustomScrollView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(dropdown);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('xiaowei').last);
+    await tester.pumpAndSettle();
+    expect(
+      container.read(settingsProvider).ttsSystemVoiceZh,
+      jsonEncode(const {'locale': 'zh-CN', 'name': 'xiaowei'}),
+    );
   });
 }

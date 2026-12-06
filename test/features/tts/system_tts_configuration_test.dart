@@ -74,4 +74,59 @@ void main() {
       expect(calls.map((c) => c.method), ['getDefaultEngine']);
     },
   );
+
+  group('applySpeechLanguage', () {
+    const zhJson = '{"locale":"zh-CN","name":"xiaowei"}';
+
+    test('Chinese reply uses the saved Chinese voice', () async {
+      final config = SystemTtsConfiguration();
+      await config.applySpeechLanguage(
+        FlutterTts(),
+        text: '你好 world',
+        zhVoiceJson: zhJson,
+      );
+      expect(calls.map((c) => c.method), ['setLanguage', 'setVoice']);
+      expect(calls[0].arguments, 'zh-CN');
+      expect(calls[1].arguments, {'name': 'xiaowei', 'locale': 'zh-CN'});
+    });
+
+    test('English after Chinese goes back to the engine default', () async {
+      final config = SystemTtsConfiguration();
+      final tts = FlutterTts();
+      await config.applySpeechLanguage(tts, text: '你好', zhVoiceJson: zhJson);
+      calls.clear();
+      await config.applySpeechLanguage(
+        tts,
+        text: 'hello there',
+        zhVoiceJson: zhJson,
+      );
+      expect(calls.map((c) => c.method), ['clearVoice', 'setLanguage']);
+      expect(calls[1].arguments, 'en-US');
+    });
+
+    test('nothing happens without a saved voice', () async {
+      final config = SystemTtsConfiguration();
+      await config.applySpeechLanguage(
+        FlutterTts(),
+        text: '你好世界',
+        zhVoiceJson: '',
+      );
+      await config.applySpeechLanguage(
+        FlutterTts(),
+        text: 'plain english',
+        zhVoiceJson: zhJson,
+      );
+      expect(calls, isEmpty);
+    });
+
+    test('a broken saved voice is ignored', () async {
+      final config = SystemTtsConfiguration();
+      await config.applySpeechLanguage(
+        FlutterTts(),
+        text: '你好世界',
+        zhVoiceJson: 'not json',
+      );
+      expect(calls, isEmpty);
+    });
+  });
 }
