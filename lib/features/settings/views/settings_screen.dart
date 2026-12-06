@@ -243,7 +243,22 @@ class _SettingsViewsState extends ConsumerState<SettingsViews> {
           _VoiceSelector(
             engine: settings.ttsEngine,
             currentVoiceId: settings.ttsVoiceId,
-            onChanged: (voice) => notifier.setTtsVoiceId(voice?.id),
+            onChanged: (voice) {
+              notifier.setTtsVoiceId(voice?.id);
+              // Hear what was picked, right away (as for the Chinese voice).
+              if (voice != null) {
+                unawaited(
+                  ref
+                      .read(ttsProvider.notifier)
+                      .speak(
+                        voicePreviewSample(voice),
+                        engineId: settings.ttsEngine,
+                        voiceId: voice.id,
+                        isPreview: true,
+                      ),
+                );
+              }
+            },
           ),
           _SliderSetting(
             label: l10n.tts_speed,

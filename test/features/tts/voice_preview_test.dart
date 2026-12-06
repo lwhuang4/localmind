@@ -90,4 +90,13 @@ void main() {
       );
     },
   );
+
+  test('a reading in progress is stopped before the sample speaks', () async {
+    final order = <String>[];
+    await VoicePreview(
+      stopReading: () async => order.add('stop reading'),
+    ).play(zhVoice);
+    order.addAll(calls.map((c) => c.method).where((m) => m == 'speak'));
+    expect(order, ['stop reading', 'speak']);
+  });
 }

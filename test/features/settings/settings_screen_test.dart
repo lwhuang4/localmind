@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:localmind/core/models/enums.dart';
 import 'package:localmind/core/providers/app_providers.dart';
 import 'package:localmind/core/providers/storage_providers.dart';
 import 'package:localmind/core/services/android_assistant_service.dart';
@@ -78,6 +79,21 @@ Future<ProviderContainer> _pump(
   );
   await tester.pump(const Duration(milliseconds: 100));
   return container;
+}
+
+class _RecordingTts extends TtsNotifier {
+  final spoken = <(String, String?, bool)>[];
+  @override
+  TtsState build() => const TtsState();
+  @override
+  Future<void> speak(
+    String text, {
+    EngineId? engineId,
+    String? voiceId,
+    bool isPreview = false,
+    String? messageId,
+    String? conversationId,
+  }) async => spoken.add((text, voiceId, isPreview));
 }
 
 class _FakeAssistant extends AndroidAssistantService {
@@ -293,5 +309,32 @@ void main() {
     await tester.tap(replay);
     await tester.pumpAndSettle();
     expect(ttsCalls.where((c) => c.method == 'speak'), hasLength(2));
+  });
+
+  testWidgets('picking a bundled voice reads a sample in it', (tester) async {
+    final tts = _RecordingTts();
+    final container = await _pump(
+      tester,
+      overrides: [ttsProvider.overrideWith(() => tts)],
+    );
+    container.read(settingsProvider.notifier).setTtsEngine(EngineId.piper);
+    await tester.pumpAndSettle();
+    final voice = voicesForEngine(EngineId.piper).last;
+    final chip = find.text(voice.name);
+    await tester.scrollUntilVisible(
+      chip,
+      300,
+      scrollable: find
+          .descendant(
+            of: find.byType(CustomScrollView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(chip);
+    await tester.pumpAndSettle();
+    expect(container.read(settingsProvider).ttsVoiceId, voice.id);
+    expect(tts.spoken, [(VoicePreview.enSample, voice.id, true)]);
   });
 }

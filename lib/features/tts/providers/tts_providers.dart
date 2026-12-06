@@ -17,6 +17,7 @@ import '../../../core/utils/safe_file_picker.dart';
 import '../utils/tts_text_processor.dart';
 import 'tts_model_providers.dart';
 import '../data/piper_tts_model.dart';
+import '../data/shared_flutter_tts.dart';
 import '../data/system_tts_configuration.dart';
 import 'tts_worker.dart';
 import '../utils/wav_merge.dart';
@@ -32,7 +33,7 @@ final systemZhVoicesProvider = FutureProvider<List<Map<String, String>>>((
   ref,
 ) async {
   try {
-    final raw = await FlutterTts().getVoices;
+    final raw = await sharedFlutterTts.getVoices;
     if (raw is! List) return const [];
     final voices = <Map<String, String>>[];
     for (final v in raw) {
@@ -756,7 +757,7 @@ class TtsNotifier extends Notifier<TtsState> {
 
     if (resolvedEngine == EngineId.system) {
       _currentSessionId++;
-      _flutterTts ??= FlutterTts();
+      _flutterTts ??= sharedFlutterTts;
       _resetSystemSeekState();
       final speakGeneration = ++_systemSpeakGeneration;
       _systemFullText = text;
