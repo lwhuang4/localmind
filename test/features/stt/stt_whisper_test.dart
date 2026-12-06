@@ -10,6 +10,7 @@ class _FakeWhisper extends WhisperDictation {
 
   WhisperDictationOptions? started;
   void Function(String)? say;
+  void Function(String)? sayLive;
   void Function(String?)? end;
   final stops = <bool>[];
   bool _running = false;
@@ -21,10 +22,12 @@ class _FakeWhisper extends WhisperDictation {
   Future<void> start(
     WhisperDictationOptions options, {
     required void Function(String text) onFinal,
+    void Function(String text)? onPartial,
     required void Function(String? error) onEnd,
   }) async {
     started = options;
     say = onFinal;
+    sayLive = onPartial;
     end = onEnd;
     _running = true;
   }
@@ -114,4 +117,24 @@ void main() {
     expect(container.read(sttProvider).isListening, isFalse);
     expect(container.read(sttProvider).error, contains('could not load'));
   });
+
+  test(
+    'live words go in as results; an empty final still reaches the box',
+    () async {
+      final results = <String>[], finals = <String>[];
+      await container
+          .read(sttProvider.notifier)
+          .startListening(
+            onResult: results.add,
+            onFinal: finals.add,
+            whisper: options,
+          );
+      whisper.sayLive!('what is');
+      expect(results, ['what is']);
+      expect(finals, isEmpty);
+      whisper.say!('');
+      expect(finals, ['']);
+      expect(results, ['what is']);
+    },
+  );
 }

@@ -244,10 +244,17 @@ class SttNotifier extends Notifier<SttState> {
       onFinal: (text) {
         if (!ref.mounted) return;
         final words = cleanRecognizedSpeech(text);
+        state = state.copyWith(recognizedWords: words);
+        // '' = Whisper heard no words after live words were shown.
+        if (words.isNotEmpty) onResult(words);
+        onFinal?.call(words);
+      },
+      onPartial: (text) {
+        if (!ref.mounted) return;
+        final words = cleanRecognizedSpeech(text);
         if (words.isEmpty) return;
         state = state.copyWith(recognizedWords: words);
         onResult(words);
-        onFinal?.call(words);
       },
       onEnd: (error) {
         if (!ref.mounted || run != _whisperRun) return;

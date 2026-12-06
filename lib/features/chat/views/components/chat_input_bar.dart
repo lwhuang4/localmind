@@ -525,6 +525,11 @@ class ChatInputBarState extends ConsumerState<ChatInputBar>
   void _onSpeechFinal(String words) {
     final dictation = _dictation;
     if (!mounted || dictation == null) return;
+    if (words.trim().isEmpty) {
+      // No words after all (Whisper on noise): the live words go again.
+      setState(() => _controller.value = dictation.apply('', isFinal: true));
+      return;
+    }
     final settings = ref.read(settingsProvider);
     final command = settings.dictationVoiceCommands
         ? matchVoiceCommand(words)

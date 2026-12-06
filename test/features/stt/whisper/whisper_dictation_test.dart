@@ -20,6 +20,8 @@ class _FakeBackend implements WhisperBackend {
   bool failLoad = false;
   Duration took = Duration.zero;
   void Function(Duration)? advance;
+  String lang = '';
+  Completer<void>? gate;
 
   @override
   Future<void> load(String path) async {
@@ -39,7 +41,11 @@ class _FakeBackend implements WhisperBackend {
   }) async {
     calls.add(_Call(pcm.length, prompt, beam, fallback, lang));
     advance?.call(took);
-    return WhisperResult(text: replies.isEmpty ? '' : replies.removeAt(0));
+    await gate?.future;
+    return WhisperResult(
+      text: replies.isEmpty ? '' : replies.removeAt(0),
+      lang: this.lang,
+    );
   }
 
   @override
@@ -56,6 +62,7 @@ void main() {
   late DateTime now;
   late WhisperDictation d;
   late List<String> finals;
+  late List<String> partials;
   late List<String?> ends;
 
   setUp(() {
@@ -73,6 +80,7 @@ void main() {
       threads: 4,
     );
     finals = [];
+    partials = [];
     ends = [];
   });
 
@@ -89,6 +97,7 @@ void main() {
     bool continuous = false,
     String vocab = 'AXN, LP9',
     String lang = 'en',
+    bool live = false,
   }) => d.start(
     WhisperDictationOptions(
       modelPath: '/m/small.bin',
@@ -97,8 +106,21 @@ void main() {
       lang: lang,
     ),
     onFinal: finals.add,
+    onPartial: live ? partials.add : null,
     onEnd: ends.add,
   );
+
+  /// Like [say], one frame at a time, letting queued work run in between.
+  Future<void> talk(int ms, double prob) async {
+    p = prob;
+    for (var i = 0; i < ms ~/ 20; i++) {
+      now = now.add(const Duration(milliseconds: 20));
+      mic.add(Int16List(320));
+      await pumpEventQueue(times: 2);
+    }
+  }
+
+  List<_Call> live() => backend.calls.where((c) => c.fallback == 0).toList();
 
   test('an utterance is transcribed and cleaned; one-shot then ends', () async {
     backend.replies.add('Send it. Send it. Send it. Thanks for watching.');
@@ -195,5 +217,61 @@ void main() {
     await start();
     expect(ends.single, contains('could not load'));
     expect(mic.hasListener, isFalse);
+  });
+
+  test(
+    'live words: ~900 ms in, then every 1.2 s; the final replaces them',
+    () async {
+      backend.replies.addAll(['what', 'what is the', 'what is the weather']);
+      await start(continuous: true, live: true);
+      await talk(500, 0);
+      await talk(3000, 0.9);
+      expect(partials, ['what', 'what is the', 'what is the weather']);
+      expect(live().map((c) => c.beam), [1, 1, 1]);
+      backend.replies.add('What is the weather?');
+      await talk(800, 0.1);
+      expect(finals, ['What is the weather?']);
+      expect(partials, hasLength(3));
+    },
+  );
+
+  test('a long utterance: live words of the newest 6 s, with "… "', () async {
+    backend.replies.addAll(List.filled(10, 'words'));
+    await start(continuous: true, live: true);
+    await talk(8000, 0.9);
+    expect(live().last.samples, 6000 * 16);
+    expect(partials.last, '… words');
+  });
+
+  test('no live words while a transcription is running', () async {
+    backend.replies.addAll(['one', 'two']);
+    backend.gate = Completer<void>();
+    await start(continuous: true, live: true);
+    await talk(3000, 0.9);
+    expect(backend.calls, hasLength(1));
+    backend.gate!.complete();
+    await talk(100, 0.9);
+    expect(partials, ['one']);
+  });
+
+  test('no words after live words: an empty final takes them back', () async {
+    backend.replies.addAll(['hmm', '']);
+    await start(continuous: true, live: true);
+    await talk(1500, 0.9);
+    expect(partials, ['hmm']);
+    await talk(800, 0.1);
+    expect(finals, ['']);
+  });
+
+  test('live words under "auto" use the last final\'s language', () async {
+    backend.lang = 'zh';
+    backend.replies.addAll(['第一', '第一句', '第二']);
+    await start(continuous: true, lang: 'auto', live: true);
+    await talk(500, 0.9);
+    await talk(800, 0.1);
+    expect(finals, ['第一句']);
+    await talk(1500, 0.9);
+    expect(live().first.lang, 'auto'); // no final yet
+    expect(live().last.lang, 'zh');
   });
 }

@@ -577,4 +577,34 @@ void main() {
       );
     });
   });
+
+  testWidgets(
+    'the phone recognizer shows words live, before the phrase ends',
+    (tester) async {
+      final controller = await _pumpBar(tester);
+      await _startListening(tester);
+      _fake.say('what is');
+      await tester.pump();
+      expect(controller.text, 'What is');
+      _fake.say('what is the weather');
+      await tester.pump();
+      expect(controller.text, 'What is the weather');
+      _fake.say('what is the weather', last: true);
+      await tester.pump();
+      expect(controller.text, 'What is the weather');
+    },
+  );
+
+  testWidgets('an empty final takes the live words back out', (tester) async {
+    final controller = await _pumpBar(tester);
+    await tester.enterText(find.byType(TextField).first, 'Hi');
+    await tester.pump();
+    await _startListening(tester);
+    _fake.say('hmm');
+    await tester.pump();
+    expect(controller.text, 'Hi hmm');
+    _fake.say('', last: true);
+    await tester.pump();
+    expect(controller.text, 'Hi');
+  });
 }
