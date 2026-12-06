@@ -21,6 +21,7 @@ import '../../../servers/providers/server_providers.dart';
 import '../../../stt/providers/stt_providers.dart';
 import '../../../stt/utils/stt_error_messages.dart';
 import '../../../stt/utils/dictation_text.dart';
+import '../../../stt/utils/dictation_reading_guard.dart';
 import '../../../stt/utils/auto_send_timer.dart';
 import '../../../tts/providers/tts_providers.dart';
 import '../../../voice_mode/providers/voice_mode_provider.dart';
@@ -124,6 +125,18 @@ class ChatInputBarState extends ConsumerState<ChatInputBar>
     isBlocked: () =>
         mounted && (widget.isStreaming || ref.read(ttsProvider).isSpeaking),
   );
+  late final DictationReadingGuard _readingGuard = DictationReadingGuard(
+    isDictating: () =>
+        mounted && _dictation != null && ref.read(sttProvider).isListening,
+    pause: () {
+      _autoSend.cancel();
+      unawaited(ref.read(sttProvider.notifier).stopListening());
+    },
+    resume: () {
+      if (!mounted || ref.read(sttProvider).isListening) return;
+      unawaited(_startDictation());
+    },
+  );
   String? _lastStreamingConversationId;
 
   @override
@@ -209,6 +222,7 @@ class ChatInputBarState extends ConsumerState<ChatInputBar>
   @override
   void dispose() {
     _autoSend.dispose();
+    _readingGuard.dispose();
     _normalController.dispose();
     _incognitoController.dispose();
 
@@ -405,6 +419,7 @@ class ChatInputBarState extends ConsumerState<ChatInputBar>
   }
 
   Future<void> _handleMicToggle() async {
+    _readingGuard.cancel();
     final stt = ref.read(sttProvider.notifier);
 
     final isListening = ref.read(sttProvider).isListening;
@@ -1043,6 +1058,9 @@ class ChatInputBarState extends ConsumerState<ChatInputBar>
       }
     });
 
+    ref.listen<bool>(ttsProvider.select((s) => s.isSpeaking), (_, speaking) {
+      _readingGuard.onSpeakingChanged(speaking);
+    });
     ref.listen<String?>(sttProvider.select((s) => s.error), (previous, next) {
       if (next != null && mounted) {
         final voiceState = ref.read(voiceModeProvider);
