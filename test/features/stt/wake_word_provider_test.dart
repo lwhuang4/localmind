@@ -48,6 +48,8 @@ void main() {
   late int chimes;
   late ProviderContainer c;
 
+  Future<bool> Function() permission = () async => true;
+
   ProviderContainer make({bool enabled = true, String phrase = 'hey mind'}) {
     mic = StreamController<Int16List>.broadcast();
     engines = [];
@@ -69,7 +71,7 @@ void main() {
             },
             frames: () => mic.stream,
             chime: () async => chimes++,
-            micPermission: () async => true,
+            micPermission: () => permission(),
             relistenDelay: const Duration(milliseconds: 50),
           ),
         ),
@@ -143,5 +145,18 @@ void main() {
     );
     await settle();
     expect(mic.hasListener, isFalse);
+  });
+
+  test('a failing permission check is not an uncaught error', () async {
+    permission = () async => throw StateError('permission plugin failed');
+    final uncaught = <Object>[];
+    await runZonedGuarded(() async {
+      c = make();
+      await c.read(wakeVocabProvider.future);
+      await settle();
+    }, (error, _) => uncaught.add(error));
+    expect(uncaught, isEmpty);
+    expect(mic.hasListener, isFalse);
+    permission = () async => true;
   });
 }

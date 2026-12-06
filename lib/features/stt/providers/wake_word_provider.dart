@@ -147,6 +147,9 @@ class WakeWordController extends Notifier<bool> {
     final gen = _gen + 1;
     try {
       await _start(line);
+    } catch (e) {
+      // Runs unawaited: an error here would reach the crash screen.
+      Log.warning('Wake word: could not start listening: $e');
     } finally {
       _starting = false;
       // Stopped while starting: look again (a failed spotter doesn't retry).

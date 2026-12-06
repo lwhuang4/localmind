@@ -131,6 +131,7 @@ dev_dependencies:
   build_runner: ^2.13.1
   change_app_package_name: ^1.4.0
   objectbox_generator: any
+  audioplayers_platform_interface: ^7.1.1
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

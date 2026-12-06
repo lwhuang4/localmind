@@ -47,14 +47,29 @@ Uint8List chimeWav() {
   return b.buffer.asUint8List();
 }
 
-/// Plays [chimeWav] and waits for it to end (at most 1 s).
+/// Plays [chimeWav] and waits for it to end (at most 1.5 s). Never leaves
+/// an error behind: a `.first` on the player's events failed with "Bad state:
+/// No element" when dispose closed them (the 20:58 wake-word crash), so the
+/// end is awaited through a subscription that is cancelled first.
 Future<void> playChime() async {
   final player = AudioPlayer();
+  final done = Completer<void>();
+  void finish([Object? _]) {
+    if (!done.isCompleted) done.complete();
+  }
+
+  final sub = player.onPlayerComplete.listen(
+    finish,
+    onError: finish,
+    onDone: finish,
+  );
   try {
-    final done = player.onPlayerComplete.first;
-    await player.play(BytesSource(chimeWav()));
-    await done.timeout(const Duration(seconds: 1), onTimeout: () {});
+    await Future.any([
+      player.play(BytesSource(chimeWav())).then((_) => done.future),
+      Future<void>.delayed(const Duration(milliseconds: 1500)),
+    ]);
   } finally {
-    unawaited(player.dispose());
+    await sub.cancel();
+    unawaited(player.dispose().catchError((Object _) {}));
   }
 }
